@@ -1,0 +1,31 @@
+{# Shared by / (home.html) and /rsvp (rsvp.html): edit once, both update. #}
+{# Everything program-specific comes from settings.PROGRAM (PROGRAM_* env vars). #}
+    <section class="sec faq">
+        <h2>FAQ</h2>
+        <details>
+            <summary>What is {{ program.name }}?</summary>
+            <p>A Hack Club You Ship, We Ship program. {{ program.tagline }}</p>
+        </details>
+        <details>
+            <summary>How to track my time?</summary>
+            <p>Install <a href="https://hackatime.hackclub.com/">Hackatime</a>, <a href="https://hackatime.hackclub.com/setup">set it up</a>, and it records your coding time as you work.</p>
+        </details>
+        <details>
+            <summary>What do I need to submit a project?</summary>
+            <p>A demo link, a public repo, and a good README. Your README must declare any AI use and must not be AI generated.</p>
+        </details>
+        <details>
+            <summary>What are {{ program.currency_name }} ({{ program.currency_symbol }})?</summary>
+            <p>The currency you earn for each approved hour of work once your project is approved: {{ currency_per_hour }} {{ program.currency_symbol }} per hour.</p>
+        </details>
+        <details>
+            <summary>What can I spend {{ program.currency_symbol }} on?</summary>
+            <p>Prizes in the shop.</p>
+        </details>
+        {% if program.slack_channel or program.contact_email %}
+        <details>
+            <summary>Where can I ask more questions?</summary>
+            <p>{% if program.slack_channel %}Ask in {{ program.slack_channel }} on the Hack Club Slack{% endif %}{% if program.slack_channel and program.contact_email %}, or e-mail{% elif program.contact_email %}E-mail{% endif %}{% if program.contact_email %} <a href="mailto:{{ program.contact_email }}">{{ program.contact_email }}</a>{% endif %}.</p>
+        </details>
+        {% endif %}
+    </section>

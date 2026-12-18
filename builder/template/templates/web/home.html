@@ -1,0 +1,38 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ program.name }}</title>
+    <link rel="stylesheet" href="{% static 'web/style.css' %}?v=13">
+</head>
+
+<body>
+    <nav>
+        <a href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'web:index' %}{% endif %}">Home</a>
+        <a href="{% url 'web:shop' %}">Shop</a>{% if user.is_authenticated %}<a href="{% url 'web:orders' %}">Orders</a>{% endif %}<a href="{% url 'web:docs' %}">Docs</a>
+        <span class="sp"></span>
+        {% include "web/_account.html" %}
+    </nav>
+    <main>
+        <section id="home">
+            <h1 class="program-title">{{ program.name }}</h1>{% include "web/_messages.html" %}
+            <section class="sec-txt">
+                <p>{{ program.tagline }}</p>
+            </section>
+            <a class="cta" href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'auth:login' %}?next=%2Fhome{% endif %}">Sign in with Hack Club</a>
+        </section>
+    </main>
+    {% include "web/_how_it_works.html" %}
+
+
+    {% include "web/_faq.html" %}
+
+
+    {% include "web/_footer.html" %}
+
+</body>
+
+</html>

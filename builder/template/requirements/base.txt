@@ -1,0 +1,33 @@
+# Runtime dependencies. Keep ranges narrow; the lockfile for deploys is the image itself.
+Django~=5.2
+djangorestframework~=3.16
+drf-spectacular~=0.28
+dj-database-url~=3.0
+
+# Database
+psycopg[binary]~=3.2
+
+# Auth (Hack Club Auth via OAuth2/OIDC)
+joserfc~=1.8
+
+# HTTP
+httpx~=0.28
+
+# Feature flags, audit history, state machines
+django-waffle~=5.0
+django-fsm-2>=3.0,<5
+
+# Crypto at rest (MultiFernet, key rotation)
+cryptography~=51.0
+
+# Web hardening / CORS / CSP
+django-cors-headers~=4.6
+django-csp~=4.0
+whitenoise~=6.8
+
+# Storage (S3 compatible in prod, local filesystem in dev)
+django-storages[s3]~=1.14
+
+# Jobs and cron (Postgres backed, no Redis)
+
+# WSGI

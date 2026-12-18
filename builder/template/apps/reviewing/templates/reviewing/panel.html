@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review · {{ program.name }}</title>
+<link rel="stylesheet" href="{% static 'reviewing/panel.css' %}?v=1">
+<script src="{% static 'reviewing/panel.js' %}?v=2" defer></script>
+</head>
+<body>
+<header class="bar">
+  <strong>{{ program.name }}</strong><span class="tag">Review</span>
+  <nav id="stages" class="stages" aria-label="Stages"></nav>
+  <span class="who">{{ request.user.display_name }}</span>
+</header>
+<main class="layout">
+  <section class="queue">
+    <h2>Queue</h2>
+    <p id="events" class="events" hidden></p>
+    <ul id="queue" class="list"><li class="muted">Loading…</li></ul>
+  </section>
+  <section id="detail" class="detail"><p class="muted">Pick a ship from the queue.</p></section>
+</main>
+<div id="toast" class="toast" hidden></div>
+</body>
+</html>

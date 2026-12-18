@@ -1,0 +1,2 @@
+{% load static %}{% if messages %}<div class="msgs">{% for m in messages %}<p class="msg {{ m.tags }}"><span>{{ m }}</span><button type="button" class="msg-x" aria-label="Dismiss" title="Dismiss">&#x2715;</button></p>{% endfor %}</div>
+<script src="{% static 'web/messages.js' %}" defer></script>{% endif %}

@@ -1,13 +1,16 @@
 # YSWS
 
-A universal **You Ship, We Ship** backend with a participant app and an
-organizer setup console. The whole site lives in [`full-site/`](full-site/):
-see [`full-site/README.md`](full-site/README.md).
+Tools for Hack Club **You Ship, We Ship** programs:
+
+- [`builder/`](builder/) — the **YSWS Builder**: a site where organizers pick
+  how their program works (payouts, multipliers, events, their own review
+  pipeline or Ari, ship rules, extras) and get a ready-to-deploy backend in a
+  new GitHub repository. See [`builder/README.md`](builder/README.md).
+- [`full-site/`](full-site/) — a complete YSWS site: backend, participant app
+  and organizer setup console. See [`full-site/README.md`](full-site/README.md).
 
 ```bash
-cd full-site
-make install && make frontend-install
-make migrate
-make run            # Django on :8000
-make frontend-dev   # React app on :5173, open http://localhost:5173/app/
+cd builder && make install && make web-install
+make run        # builder API on :8100
+make web-dev    # builder site on http://localhost:5174
 ```

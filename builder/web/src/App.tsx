@@ -1,0 +1,321 @@
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ApiError, createRepo, downloadZip, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
+import { clearDraft, loadDraft, saveDraft, slugify, STAGE_LABELS, type Blueprint } from './blueprint'
+import { STEPS, type Update } from './steps'
+import { Button, Card, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
+
+const CREATE = STEPS.length
+
+function useValidation(bp: Blueprint | null) {
+  const [result, setResult] = useState<Validation | null>(null)
+  const [pending, setPending] = useState(false)
+  useEffect(() => {
+    if (!bp) return
+    setPending(true)
+    const timer = setTimeout(() => {
+      validate(bp)
+        .then(setResult)
+        .catch(() => setResult(null))
+        .finally(() => setPending(false))
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [bp])
+  return { result, pending }
+}
+
+function Preview({ bp, validation, pending }: { bp: Blueprint; validation: Validation | null; pending: boolean }) {
+  const [showJson, setShowJson] = useState(false)
+  const m = bp.multipliers
+  const own = bp.reviews.mode === 'own'
+  const multipliers = [
+    m.quality.enabled && `quality ×${m.quality.min}–${m.quality.max}`,
+    m.first_ship.enabled && `first ship ×${m.first_ship.multiplier}`,
+    m.streak.enabled && `streak +${m.streak.step} up to ×${m.streak.max}`,
+    m.events && `${bp.events.length} event${bp.events.length === 1 ? '' : 's'}`,
+  ].filter(Boolean)
+  return (
+    <div className="space-y-4">
+      <div className="rounded-3xl bg-stone-900 p-5 text-stone-100">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold tracking-wider text-stone-400 uppercase">Your backend</p>
+          {pending ? (
+            <Loader2 className="size-4 animate-spin text-stone-400" />
+          ) : validation?.ok ? (
+            <span className="flex items-center gap-1 text-xs font-medium text-emerald-400"><CheckCircle2 className="size-3.5" /> Ready</span>
+          ) : validation ? (
+            <span className="flex items-center gap-1 text-xs font-medium text-amber-400"><AlertCircle className="size-3.5" /> {validation.errors.length} to fix</span>
+          ) : null}
+        </div>
+        <p className="mt-3 text-xl font-bold">{bp.program.name || 'Unnamed program'}</p>
+        <p className="font-mono text-xs text-stone-400">{bp.program.slug || slugify(bp.program.name)}-backend</p>
+        <dl className="mt-4 space-y-2 text-sm">
+          <Row label="Pays">{bp.currency.per_hour} {bp.currency.symbol} / hour{bp.currency.max_hours ? `, ≤ ${bp.currency.max_hours} h` : ''}</Row>
+          <Row label="Multipliers">{multipliers.length ? multipliers.join(' · ') : 'none'}</Row>
+          <Row label="Reviews">{own ? bp.reviews.stages.map((s) => STAGE_LABELS[s]).join(' → ') : 'Ari'}</Row>
+          {own && <Row label="Reviewer pay">{bp.reviewer_pay.enabled ? `${bp.reviewer_pay.per_review} ${bp.currency.symbol} / review` : 'off'}</Row>}
+          <Row label="Extras">{[bp.modules.shop && 'shop', bp.modules.slack && 'Slack', bp.modules.airtable && 'Airtable', bp.signin.require_verification && 'verified only'].filter(Boolean).join(' · ') || 'none'}</Row>
+        </dl>
+      </div>
+      {validation && !validation.ok && (
+        <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p className="font-semibold">Fix these first</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {validation.errors.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        </div>
+      )}
+      {validation && (
+        <Card className="p-4">
+          <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">Endpoints ({validation.endpoints.length})</p>
+          <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+            {validation.endpoints.map((e) => (
+              <li key={e.method + e.path} className="flex gap-2 text-xs">
+                <span className="w-16 shrink-0 font-mono font-semibold text-orange-700">{e.method}</span>
+                <span className="truncate font-mono" title={e.what}>{e.path}</span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="mt-3 flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900" onClick={() => setShowJson((v) => !v)}>
+            <FileJson className="size-3.5" /> {showJson ? 'Hide' : 'Show'} ysws.json
+          </button>
+          {showJson && <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-stone-900 p-3 text-[11px] leading-relaxed text-stone-100">{JSON.stringify(validation.ysws, null, 2)}</pre>}
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-24 shrink-0 text-stone-400">{label}</dt>
+      <dd className="min-w-0 flex-1">{children}</dd>
+    </div>
+  )
+}
+
+function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config; validation: Validation | null }) {
+  const [me, setMe] = useState<GitHubMe | null>(null)
+  const [owner, setOwner] = useState('')
+  const slug = bp.program.slug || slugify(bp.program.name)
+  const [name, setName] = useState(`${slug}-backend`)
+  const [isPrivate, setIsPrivate] = useState(true)
+  const [busy, setBusy] = useState<'create' | 'zip' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [created, setCreated] = useState<Created | null>(null)
+
+  const refresh = useCallback(() => {
+    if (!config.github_enabled) return
+    githubMe().then((data) => {
+      setMe(data)
+      if (data.connected) setOwner((o) => o || data.login)
+    }).catch(() => setMe({ connected: false }))
+  }, [config.github_enabled])
+  useEffect(refresh, [refresh])
+
+  const ready = Boolean(validation?.ok)
+  const run = async (kind: 'create' | 'zip') => {
+    setBusy(kind)
+    setError(null)
+    try {
+      if (kind === 'zip') await downloadZip(bp, slug)
+      else setCreated(await createRepo(bp, { owner, name, private: isPrivate }))
+    } catch (e) {
+      setError(e instanceof ApiError && e.errors.length ? `${e.message} ${e.errors.join('; ')}` : (e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (created) {
+    return (
+      <Card className="p-10 text-center">
+        <div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600"><PackageCheck className="size-8" /></div>
+        <h2 className="mt-5 text-3xl font-bold tracking-tight">Your backend is on GitHub</h2>
+        <p className="mt-2 text-stone-500">{created.files} files in one commit at <span className="font-mono">{created.full_name}</span>. Its README has the deploy steps.</p>
+        <div className="mt-6 flex justify-center gap-3">
+          <a href={created.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-700">
+            Open the repository <ExternalLink className="size-4" />
+          </a>
+          <Button variant="secondary" onClick={() => setCreated(null)}>Make another</Button>
+        </div>
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      <StepHeader step={CREATE + 1} title="Create your backend">
+        Connect GitHub and we’ll create a repository with your backend in it: your settings baked into ysws.json, a README
+        with deploy steps, and CI. Or download it as a zip.
+      </StepHeader>
+      {!ready && <p className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Fix the items in the summary on the right first.</p>}
+
+      <Card className="mb-6">
+        {!config.github_enabled ? (
+          <p className="text-sm text-stone-500">GitHub isn’t set up on this builder (no GitHub OAuth app configured), so download the zip instead.</p>
+        ) : !me ? (
+          <Loader2 className="size-5 animate-spin text-stone-400" />
+        ) : !me.connected ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="grid size-12 place-items-center rounded-2xl bg-stone-900 text-white"><Github className="size-6" /></div>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Connect your GitHub account</p>
+              <p className="text-sm text-stone-500">We ask to create repositories for you (and see your organizations). Your token stays on our server and expires with your session.</p>
+            </div>
+            <a href="/api/github/login" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-700">
+              <Github className="size-4" /> Connect GitHub
+            </a>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3">
+              <img src={me.avatar_url} alt="" className="size-10 rounded-full" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Connected as {me.login}</p>
+                <p className="text-sm text-stone-500">Pick where the repository goes.</p>
+              </div>
+              <Button variant="ghost" onClick={() => githubLogout().then(refresh)}><LogOut className="size-4" /> Disconnect</Button>
+            </div>
+            <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
+              <Field label="Owner">
+                <select className={inputClass} value={owner} onChange={(e) => setOwner(e.target.value)}>
+                  {me.owners.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </Field>
+              <Field label="Repository name">
+                <Text value={name} onChange={setName} />
+              </Field>
+              <label className="mb-2.5 flex items-center gap-3 text-sm font-medium">
+                <Toggle checked={isPrivate} onChange={setIsPrivate} label="Private repository" /> Private
+              </label>
+            </div>
+            <Button className="mt-5 w-full py-3" loading={busy === 'create'} disabled={!ready || !name || !owner || busy !== null} onClick={() => run('create')}>
+              <GitBranch className="size-4" /> Create {owner}/{name}
+            </Button>
+          </>
+        )}
+      </Card>
+
+      <Card className="flex flex-wrap items-center gap-4">
+        <Download className="size-6 text-stone-400" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Download instead</p>
+          <p className="text-sm text-stone-500">The same backend as a zip, to push wherever you like.</p>
+        </div>
+        <Button variant="secondary" loading={busy === 'zip'} disabled={!ready || busy !== null} onClick={() => run('zip')}>
+          <Download className="size-4" /> {slug}-backend.zip
+        </Button>
+      </Card>
+      {error && <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+    </>
+  )
+}
+
+export default function App() {
+  const [config, setConfig] = useState<Config | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [bp, setBp] = useState<Blueprint | null>(null)
+  const [step, setStep] = useState(0)
+  const top = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    loadConfig()
+      .then((c) => {
+        setConfig(c)
+        setBp(loadDraft(c.defaults))
+        // Back from GitHub: open the last step.
+        const github = new URLSearchParams(window.location.search).get('github')
+        if (github) {
+          setStep(CREATE)
+          window.history.replaceState(null, '', window.location.pathname)
+        }
+      })
+      .catch(() => setFailed(true))
+  }, [])
+
+  useEffect(() => {
+    if (bp) saveDraft(bp)
+  }, [bp])
+
+  const update: Update = useCallback((fn) => {
+    setBp((prev) => {
+      if (!prev) return prev
+      const next = structuredClone(prev)
+      fn(next)
+      return next
+    })
+  }, [])
+
+  const { result, pending } = useValidation(bp)
+  const go = (n: number) => {
+    setStep(n)
+    top.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+  const Current = useMemo(() => (step < CREATE ? STEPS[step].Component : null), [step])
+
+  if (failed) return <div className="grid min-h-screen place-items-center text-stone-500">The builder’s server isn’t answering. Try again in a moment.</div>
+  if (!config || !bp) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>
+
+  return (
+    <div className="min-h-screen" ref={top}>
+      <header className="border-b border-stone-200/70 bg-white/70 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+          <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
+          <span className="text-lg font-bold tracking-tight">YSWS Builder</span>
+          <span className="hidden text-sm text-stone-500 sm:inline">· a You Ship, We Ship backend, made to order</span>
+          <button
+            type="button"
+            className="ml-auto text-sm text-stone-500 hover:text-stone-900"
+            onClick={() => {
+              if (window.confirm('Start over? Your choices here will be cleared.')) {
+                clearDraft()
+                setBp(structuredClone(config.defaults))
+                go(0)
+              }
+            }}
+          >
+            Start over
+          </button>
+        </div>
+      </header>
+
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[12rem_1fr_20rem]">
+        <nav className="space-y-1 lg:sticky lg:top-8 lg:self-start" aria-label="Steps">
+          {[...STEPS.map((s) => ({ label: s.label, Icon: s.icon })), { label: 'Create', Icon: Github }].map(({ label, Icon }, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => go(i)}
+              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition ${i === step ? 'bg-white text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:bg-white/60'}`}
+            >
+              <span className={`grid size-6 place-items-center rounded-full text-xs ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-orange-600 text-white' : 'bg-stone-200 text-stone-500'}`}>
+                {i < step ? <Check className="size-3.5" /> : <Icon className="size-3.5" />}
+              </span>
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <main className="min-w-0">
+          {Current ? <Current bp={bp} update={update} /> : <CreateStep bp={bp} config={config} validation={result} />}
+          <div className="mt-8 flex justify-between">
+            <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
+              <ArrowLeft className="size-4" /> Back
+            </Button>
+            {step < CREATE && (
+              <Button onClick={() => go(step + 1)}>
+                {step === CREATE - 1 ? 'Review & create' : 'Next'} <ArrowRight className="size-4" />
+              </Button>
+            )}
+          </div>
+        </main>
+
+        <aside className="lg:sticky lg:top-8 lg:self-start">
+          <Preview bp={bp} validation={result} pending={pending} />
+        </aside>
+      </div>
+    </div>
+  )
+}

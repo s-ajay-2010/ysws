@@ -1,0 +1,127 @@
+"""How much a ship or a review pays, with every multiplier the program uses.
+
+A ship pays ``approved hours x CURRENCY_PER_HOUR``, then multiplied by:
+
+* the reviewer's quality score (own reviews, when enabled),
+* the first-ship bonus (the participant's first approved project),
+* the streak bonus (``1 + step x approved ships in a row before this one``,
+  capped; a rejection resets it),
+* every payout event running at the time (their ``ship_multiplier``).
+
+A review pays ``reviewer_pay.per_review``, multiplied by the events' own
+``reviewer_multiplier``. The parts are kept on the ledger row so anyone can
+see why a credit is what it is.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.conf import settings
+from django.utils import timezone
+
+from apps.ledger.models import LedgerEntry, PayoutEvent
+from apps.program.conf import live
+
+
+@dataclass(frozen=True, slots=True)
+class Payout:
+    amount: int
+    seconds: int
+    base: int
+    multiplier: Decimal
+    parts: list[dict] = field(default_factory=list)
+
+    def details(self) -> dict:
+        return {"base": self.base, "parts": self.parts}
+
+
+def _round(value: Decimal) -> int:
+    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def active_events(at=None) -> list[PayoutEvent]:
+    if not settings.YSWS.multipliers.events:
+        return []
+    at = at or timezone.now()
+    return list(PayoutEvent.objects.filter(is_active=True, starts_at__lte=at, ends_at__gt=at))
+
+
+def clamp_quality(value) -> Decimal:
+    q = settings.YSWS.multipliers.quality
+    if value is None:
+        value = q.default
+    return min(max(Decimal(str(value)), Decimal(str(q.min))), Decimal(str(q.max)))
+
+
+def approved_streak(user, *, exclude_project=None) -> int:
+    """Approved ships in a row before this one; a rejection ends the run."""
+    from apps.reviews.models import Review, ReviewStatus
+
+    decided = Review.objects.filter(project__user=user, decided_at__isnull=False)
+    if exclude_project is not None:
+        decided = decided.exclude(project=exclude_project)
+    streak = 0
+    for status in decided.order_by("-decided_at").values_list("status", flat=True):
+        if status == ReviewStatus.APPROVED:
+            streak += 1
+        elif status == ReviewStatus.REJECTED:
+            break
+    return streak
+
+
+def ship_payout(*, user, project, seconds: int, quality=None, at=None) -> Payout:
+    cap = live.MAX_HOURS_PER_PROJECT
+    approved = min(seconds, cap * 3600) if cap else seconds
+    base = Decimal(approved) / Decimal(3600) * Decimal(live.CURRENCY_PER_HOUR)
+    m = settings.YSWS.multipliers
+    parts: list[dict] = []
+
+    if m.quality.enabled:
+        parts.append({"name": "Quality score", "multiplier": float(clamp_quality(quality))})
+    if (
+        m.first_ship.enabled
+        and not LedgerEntry.objects.filter(user=user, kind=LedgerEntry.Kind.SHIP).exists()
+    ):
+        parts.append({"name": "First ship", "multiplier": m.first_ship.multiplier})
+    if m.streak.enabled:
+        streak = approved_streak(user, exclude_project=project)
+        if streak:
+            bonus = min(1 + m.streak.step * streak, m.streak.max)
+            parts.append({"name": f"Streak of {streak}", "multiplier": round(bonus, 4)})
+    for event in active_events(at):
+        if event.ship_multiplier != 1:
+            parts.append({"name": event.name, "multiplier": float(event.ship_multiplier)})
+
+    multiplier = Decimal(1)
+    for part in parts:
+        multiplier *= Decimal(str(part["multiplier"]))
+    return Payout(
+        amount=_round(base * multiplier),
+        seconds=approved,
+        base=_round(base),
+        multiplier=multiplier.quantize(Decimal("0.0001")),
+        parts=parts,
+    )
+
+
+def reviewer_payout(at=None) -> Payout:
+    pay = settings.YSWS.reviewer_pay
+    if not pay.enabled or pay.per_review <= 0:
+        return Payout(amount=0, seconds=0, base=0, multiplier=Decimal(1))
+    parts = [
+        {"name": e.name, "multiplier": float(e.reviewer_multiplier)}
+        for e in active_events(at)
+        if e.reviewer_multiplier != 1
+    ]
+    multiplier = Decimal(1)
+    for part in parts:
+        multiplier *= Decimal(str(part["multiplier"]))
+    return Payout(
+        amount=_round(Decimal(pay.per_review) * multiplier),
+        seconds=0,
+        base=pay.per_review,
+        multiplier=multiplier.quantize(Decimal("0.0001")),
+        parts=parts,
+    )
