@@ -14,6 +14,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from apps.program.conf import live
+
 
 class ImmutableLedgerEntry(RuntimeError):
     """Raised when code tries to change or delete a ledger row."""
@@ -72,9 +74,7 @@ class LedgerEntry(models.Model):
         ]
 
     def __str__(self) -> str:
-        return (
-            f"{self.amount:+d} {settings.PROGRAM.currency_symbol} to {self.user_id} ({self.kind})"
-        )
+        return f"{self.amount:+d} {live.PROGRAM.currency_symbol} to {self.user_id} ({self.kind})"
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

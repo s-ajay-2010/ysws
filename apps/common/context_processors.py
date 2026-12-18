@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from django.conf import settings
+from apps.program.conf import live
 
 
 def program(request):
     """``{{ program.name }}``, ``{{ program.currency_symbol }}`` and friends."""
-    return {"program": settings.PROGRAM, "currency_per_hour": settings.CURRENCY_PER_HOUR}
+    return {"program": live.PROGRAM, "currency_per_hour": live.CURRENCY_PER_HOUR}

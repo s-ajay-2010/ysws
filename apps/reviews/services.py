@@ -11,13 +11,13 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django_fsm import TransitionNotAllowed
 
 from apps.audit.services import REVIEW_DECIDED, REVIEW_SUBMITTED, record_audit
 from apps.ledger import services as ledger
+from apps.program.conf import live
 from apps.projects.checks import CheckStatus
 from apps.projects.models import Project, ProjectState
 from apps.projects.services import CheckOutcome, is_editable, run_project_check
@@ -117,8 +117,8 @@ def build_payload(project: Project) -> dict[str, Any]:
         "maker": maker,
         "repo_url": project.repo_url,
         "demo_url": project.demo_url,
-        "track": settings.PROGRAM.track,
-        "meta": {"program": settings.PROGRAM.name, "program_slug": settings.PROGRAM.slug},
+        "track": live.PROGRAM.track,
+        "meta": {"program": live.PROGRAM.name, "program_slug": live.PROGRAM.slug},
     }
     names = list(project.hackatime_links.values_list("name", flat=True))
     if names:
@@ -140,6 +140,13 @@ def submit_project(project: Project, *, actor=None, request=None) -> ShipResult:
         raise ReviewError("already_in_review", "This project is already with the reviewers.")
     if not is_editable(project):
         raise ReviewError("invalid_state", "This project cannot be shipped right now.")
+    if live.REQUIRE_VERIFICATION and not project.user.is_eligible:
+        raise ReviewError(
+            "not_verified",
+            "Verify your Hack Club account before shipping: finish verification at "
+            "auth.hackclub.com, then sign out and in again.",
+            status=403,
+        )
     outcome = run_project_check(project)
 
     if outcome.result.status is CheckStatus.FAIL:

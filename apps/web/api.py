@@ -32,6 +32,7 @@ from apps.hackatime import services as hackatime_services
 from apps.hackatime.client import HackatimeError
 from apps.hackatime.models import HackatimeAccount
 from apps.ledger.models import LedgerEntry
+from apps.program.conf import live
 from apps.shop.services import shop_is_open
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ SPA_INDEX = Path(settings.BASE_DIR) / "frontend" / "dist" / "index.html"
 
 
 def _program() -> dict:
-    p = settings.PROGRAM
+    p = live.PROGRAM
     return {
         "name": p.name,
         "slug": p.slug,
@@ -55,17 +56,18 @@ def _program() -> dict:
 
 def _rules() -> dict:
     return {
-        "lang_required": list(settings.LANG_REQUIRED),
-        "lang_min_ratio": settings.LANG_MIN_RATIO,
-        "lang_capped": list(settings.LANG_CAPPED),
-        "lang_capped_max_ratio": settings.LANG_CAPPED_MAX_RATIO,
-        "source_extensions": list(settings.SOURCE_EXTENSIONS),
-        "min_source_files": settings.MIN_SOURCE_FILES,
-        "min_ship_hours": settings.MIN_SHIP_HOURS,
-        "currency_per_hour": settings.CURRENCY_PER_HOUR,
-        "max_hours_per_project": settings.MAX_HOURS_PER_PROJECT,
+        "lang_required": list(live.LANG_REQUIRED),
+        "lang_min_ratio": live.LANG_MIN_RATIO,
+        "lang_capped": list(live.LANG_CAPPED),
+        "lang_capped_max_ratio": live.LANG_CAPPED_MAX_RATIO,
+        "source_extensions": list(live.SOURCE_EXTENSIONS),
+        "min_source_files": live.MIN_SOURCE_FILES,
+        "min_ship_hours": live.MIN_SHIP_HOURS,
+        "currency_per_hour": live.CURRENCY_PER_HOUR,
+        "max_hours_per_project": live.MAX_HOURS_PER_PROJECT,
+        "require_verification": live.REQUIRE_VERIFICATION,
         "hackatime_start_date": (
-            settings.HACKATIME_START_DATE.isoformat() if settings.HACKATIME_START_DATE else None
+            live.HACKATIME_START_DATE.isoformat() if live.HACKATIME_START_DATE else None
         ),
     }
 
@@ -95,7 +97,7 @@ def session(request):
             "program": _program(),
             "rules": _rules(),
             "shop_open": shop_is_open(),
-            "allow_signups": settings.ALLOW_SIGNUPS,
+            "allow_signups": live.ALLOW_SIGNUPS,
             "user": _user(request),
             # Flash messages left by redirect flows (e.g. Hackatime connect);
             # reading them here consumes them, as a server-rendered page would.

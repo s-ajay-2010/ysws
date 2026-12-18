@@ -20,6 +20,9 @@ export function describeRules(rules: Rules): string[] {
   if (rules.min_ship_hours > 0) {
     lines.push(`At least ${rules.min_ship_hours} hours tracked in Hackatime.`)
   }
+  if (rules.require_verification) {
+    lines.push('Your Hack Club account is verified.')
+  }
   if (rules.max_hours_per_project) {
     lines.push(`Up to ${rules.max_hours_per_project} hours per project are paid.`)
   }

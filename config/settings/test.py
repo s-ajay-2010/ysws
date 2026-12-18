@@ -36,6 +36,9 @@ CACHES = {
     }
 }
 
+# Read the setup row fresh every time so tests never see each other's config.
+PROGRAM_CONFIG_TTL_SECONDS = 0
+
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 

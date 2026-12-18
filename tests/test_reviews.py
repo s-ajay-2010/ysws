@@ -354,3 +354,54 @@ def test_webhook_requires_configuration(ari, settings, make_user):
 
     assert response.status_code == 503
     assert not LedgerEntry.objects.exists()
+
+
+# -- verification switch -------------------------------------------------------
+
+
+def test_unverified_accounts_cannot_ship_when_verification_is_required(
+    ari, github, respx_mock, make_user, settings
+):
+    settings.REQUIRE_VERIFICATION = True
+    user = make_user(slack_id="U123", is_eligible=False)
+    project = _project(user)
+    ingest = respx_mock.post(ARI_INGEST)
+
+    response = _api(user).post(f"/api/v1/projects/{project.pk}/ship/")
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "not_verified"
+    assert not ingest.called
+    project.refresh_from_db()
+    assert project.state == ProjectState.DRAFT.value
+
+
+def test_verified_accounts_ship_when_verification_is_required(
+    ari, github, respx_mock, make_user, settings
+):
+    settings.REQUIRE_VERIFICATION = True
+    user = make_user(slack_id="U123", is_eligible=True)
+    project = _project(user)
+    github()
+    respx_mock.post(ARI_INGEST).mock(
+        return_value=httpx.Response(200, json={"status": "accepted", "id": "ari_1"})
+    )
+    assert _api(user).post(f"/api/v1/projects/{project.pk}/ship/").status_code == 200
+
+
+def test_verification_switch_from_setup_overrides_the_env(
+    ari, github, respx_mock, make_user, settings
+):
+    settings.REQUIRE_VERIFICATION = False
+    admin = make_user(role="admin")
+    saved = _api(admin).patch(
+        "/api/v1/setup", {"values": {"require_verification": True}}, format="json"
+    )
+    assert saved.status_code == 200, saved.json()
+    assert _api().get("/api/v1/session").json()["rules"]["require_verification"] is True
+
+    user = make_user(slack_id="U123", is_eligible=False)
+    project = _project(user)
+    response = _api(user).post(f"/api/v1/projects/{project.pk}/ship/")
+    assert response.status_code == 403
+    assert response.json()["code"] == "not_verified"

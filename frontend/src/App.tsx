@@ -8,6 +8,7 @@ import NotFound from './pages/NotFound'
 import Orders from './pages/Orders'
 import ProjectPage from './pages/ProjectPage'
 import SettingsPage from './pages/Settings'
+import SetupPage from './pages/setup/SetupPage'
 import Shop from './pages/Shop'
 import Wallet from './pages/Wallet'
 
@@ -20,6 +21,9 @@ export default function App() {
   const { user } = useSession()
   return (
     <Routes>
+      {/* The organizer console has its own chrome. */}
+      <Route path="setup" element={<SetupPage />} />
+      <Route path="setup/:section" element={<SetupPage />} />
       <Route element={<Layout />}>
         <Route index element={user ? <Navigate to="/dashboard" replace /> : <Landing />} />
         <Route path="about" element={<Landing />} />

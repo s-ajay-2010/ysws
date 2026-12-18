@@ -38,6 +38,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from apps.program.conf import live
+
 
 class CheckStatus(StrEnum):
     PASSED = "pass"
@@ -69,13 +71,13 @@ class CheckRules:
         from django.conf import settings
 
         return cls(
-            required_languages=tuple(settings.LANG_REQUIRED),
-            min_ratio=settings.LANG_MIN_RATIO,
-            capped_languages=tuple(settings.LANG_CAPPED),
-            capped_max_ratio=settings.LANG_CAPPED_MAX_RATIO,
-            source_extensions=tuple(settings.SOURCE_EXTENSIONS),
-            min_source_files=settings.MIN_SOURCE_FILES,
-            min_hours=settings.MIN_SHIP_HOURS,
+            required_languages=tuple(live.LANG_REQUIRED),
+            min_ratio=live.LANG_MIN_RATIO,
+            capped_languages=tuple(live.LANG_CAPPED),
+            capped_max_ratio=live.LANG_CAPPED_MAX_RATIO,
+            source_extensions=tuple(live.SOURCE_EXTENSIONS),
+            min_source_files=live.MIN_SOURCE_FILES,
+            min_hours=live.MIN_SHIP_HOURS,
             ignore_langs=tuple(settings.IGNORE_LANGS),
         )
 

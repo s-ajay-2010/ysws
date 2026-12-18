@@ -10,9 +10,6 @@ GOOD_ENV = {
     "DJANGO_ALLOWED_HOSTS": "ysws.example.com",
     "DJANGO_CSRF_TRUSTED_ORIGINS": "https://ysws.example.com",
     "FIELD_ENCRYPTION_KEYS": "key-one",
-    "HACKCLUB_CLIENT_ID": "client-id",
-    "HACKCLUB_CLIENT_SECRET": "client-secret",
-    "HACKCLUB_REDIRECT_URI": "https://ysws.example.com/api/v1/auth/callback",
 }
 
 GOOD_CONFIG = {
@@ -38,6 +35,12 @@ def test_every_missing_variable_is_reported_at_once():
     errors = production_config_errors(GOOD_CONFIG, {})
     for name in GOOD_ENV:
         assert any(error.startswith(f"{name}:") for error in errors), name
+
+
+def test_sign_in_credentials_may_come_from_setup_instead_of_env():
+    # Organizers can enter Hack Club Auth credentials in /app/setup.
+    assert production_config_errors(GOOD_CONFIG, GOOD_ENV) == []
+    assert not any(e.startswith("HACKCLUB_") for e in production_config_errors(GOOD_CONFIG, {}))
 
 
 def test_debug_must_be_off():

@@ -14,7 +14,6 @@ import uuid
 from functools import wraps
 from urllib.parse import urlencode
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -41,6 +40,7 @@ from apps.audit.services import (
 )
 from apps.ledger.models import LedgerEntry
 from apps.ledger.services import adjust, balance_for
+from apps.program.conf import live
 from apps.projects.models import Project, ProjectState
 from apps.shop.models import Order, OrderState, ShopItem
 from apps.shop.pricing import hours_for_price
@@ -308,7 +308,7 @@ def _save_user(request: HttpRequest) -> None:
                 current = balance_for(locked)
                 if current != data["balance_was"]:
                     raise _Refused(
-                        f"The balance changed to {current} {settings.PROGRAM.currency_symbol} "
+                        f"The balance changed to {current} {live.PROGRAM.currency_symbol} "
                         "while you were editing. "
                         "Reload and try again."
                     )

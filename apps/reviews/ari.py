@@ -18,6 +18,8 @@ from urllib.parse import quote
 import httpx
 from django.conf import settings
 
+from apps.program.conf import live
+
 SIGNATURE_HEADER = "X-Ari-Signature"
 TIMESTAMP_HEADER = "X-Ari-Timestamp"
 DELIVERY_HEADER = "X-Ari-Delivery-Id"
@@ -46,14 +48,14 @@ def sign(body: bytes, secret: str) -> str:
 
 def _ingest_url() -> str:
     base = (settings.ARI_API_BASE or "").rstrip("/")
-    program = quote(str(settings.ARI_PROGRAM_ID or ""), safe="")
+    program = quote(str(live.ARI_PROGRAM_ID or ""), safe="")
     return f"{base}/api/ingest/{program}"
 
 
 def submit_ship(payload: dict[str, Any]) -> AriShip:
     """Send one project to Ari and return its submission id."""
-    secret = settings.ARI_SIGNING_SECRET
-    if not settings.ARI_PROGRAM_ID or not secret:
+    secret = live.ARI_SIGNING_SECRET
+    if not live.ARI_PROGRAM_ID or not secret:
         raise AriError("not_configured", "Ari review is not configured.", 503)
 
     # Sorted keys make the signed bytes deterministic, which keeps logs and
@@ -86,7 +88,7 @@ def verify_delivery(*, raw_body: bytes, timestamp: str, delivery_id: str, signat
     The signed payload is ``timestamp.delivery_id.raw_body``, so a captured
     delivery cannot be replayed with a new timestamp or against another event.
     """
-    secret = settings.ARI_WEBHOOK_SECRET
+    secret = live.ARI_WEBHOOK_SECRET
     if not secret or not delivery_id or not signature:
         return False
     try:

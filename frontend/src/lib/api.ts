@@ -22,6 +22,7 @@ export type Rules = {
   min_ship_hours: number
   currency_per_hour: number
   max_hours_per_project: number | null
+  require_verification?: boolean
   hackatime_start_date: string | null
 }
 

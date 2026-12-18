@@ -26,6 +26,8 @@ from joserfc import errors as jose_errors
 from joserfc import jwt
 from joserfc.jwk import KeySet
 
+from apps.program.conf import live
+
 logger = logging.getLogger(__name__)
 
 _DISCOVERY_CACHE_KEY = "oidc:hackclub:discovery"
@@ -141,8 +143,8 @@ def build_authorization_url(*, state: str, nonce: str, code_challenge: str) -> s
     query.update(
         {
             "response_type": "code",
-            "client_id": settings.HACKCLUB_CLIENT_ID or "",
-            "redirect_uri": settings.HACKCLUB_REDIRECT_URI or "",
+            "client_id": live.HACKCLUB_CLIENT_ID or "",
+            "redirect_uri": live.HACKCLUB_REDIRECT_URI or "",
             "scope": " ".join(settings.HACKCLUB_SCOPES),
             "state": state,
             "nonce": nonce,
@@ -162,17 +164,17 @@ def exchange_code(*, code: str, code_verifier: str) -> dict:
     payload = {
         "grant_type": "authorization_code",
         "code": code,
-        "redirect_uri": settings.HACKCLUB_REDIRECT_URI or "",
+        "redirect_uri": live.HACKCLUB_REDIRECT_URI or "",
         "code_verifier": code_verifier,
     }
     headers = {"Accept": "application/json"}
     auth = None
     # OAuth auth-method name, not a credential.
     if settings.HACKCLUB_TOKEN_AUTH_METHOD == "client_secret_basic":  # noqa: S105  # nosec B105
-        auth = (settings.HACKCLUB_CLIENT_ID or "", settings.HACKCLUB_CLIENT_SECRET or "")
+        auth = (live.HACKCLUB_CLIENT_ID or "", live.HACKCLUB_CLIENT_SECRET or "")
     else:
-        payload["client_id"] = settings.HACKCLUB_CLIENT_ID or ""
-        payload["client_secret"] = settings.HACKCLUB_CLIENT_SECRET or ""
+        payload["client_id"] = live.HACKCLUB_CLIENT_ID or ""
+        payload["client_secret"] = live.HACKCLUB_CLIENT_SECRET or ""
 
     try:
         with httpx.Client(timeout=settings.HACKCLUB_TIMEOUT_SECONDS) as client:
@@ -257,7 +259,7 @@ def validate_claims(claims: dict, *, nonce: str) -> dict:
     if not expected_issuer or token_issuer != expected_issuer:
         raise OIDCError("issuer_mismatch", "The identity token came from an unexpected issuer.")
 
-    client_id = settings.HACKCLUB_CLIENT_ID or ""
+    client_id = live.HACKCLUB_CLIENT_ID or ""
     audiences = _claim_values(claims.get("aud"))
     if not client_id or client_id not in audiences:
         raise OIDCError("audience_mismatch", "The identity token was not issued for this app.")

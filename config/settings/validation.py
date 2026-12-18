@@ -18,9 +18,8 @@ REQUIRED_IN_PROD: tuple[str, ...] = (
     "DJANGO_ALLOWED_HOSTS",
     "DJANGO_CSRF_TRUSTED_ORIGINS",
     "FIELD_ENCRYPTION_KEYS",
-    "HACKCLUB_CLIENT_ID",
-    "HACKCLUB_CLIENT_SECRET",
-    "HACKCLUB_REDIRECT_URI",
+    # Hack Club Auth, Hackatime and Ari credentials are optional here: organizers
+    # can enter them in the setup console (apps.program) instead.
 )
 
 INSECURE_SECRET_KEYS = frozenset(

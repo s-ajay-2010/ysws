@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 
-from django.conf import settings
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -27,6 +26,7 @@ from apps.hackatime import services
 from apps.hackatime.client import HackatimeError
 from apps.hackatime.models import HackatimeAccount
 from apps.hackatime.serializers import HackatimeAccountSerializer
+from apps.program.conf import live
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +112,7 @@ def callback_view(request: HttpRequest) -> HttpResponse:
     if next_path:
         messages.success(request, "Hackatime is connected.")
         return HttpResponseRedirect(next_path)
-    return HttpResponseRedirect(settings.AUTH_POST_LOGIN_REDIRECT)
+    return HttpResponseRedirect(live.AUTH_POST_LOGIN_REDIRECT)
 
 
 class HackatimeAccountView(APIView):

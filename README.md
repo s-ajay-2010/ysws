@@ -4,15 +4,55 @@ A universal **You Ship, We Ship** backend. Teens build projects, log time in
 Hackatime, ship a repo, reviewers approve it (in Ari), and approved hours pay a
 program currency that is spent in a shop.
 
-One deployment runs one YSWS. The program's name, currency and project rules
-are all environment variables, so the same code runs a Java-only program, a
-Rust program, a game jam or an "anything goes" program. Forked from Javaland.
+One deployment runs one YSWS. Organizers set it up in a web console, not in
+code: name, currency, ship rules, sign-in, Hackatime, reviews, shop and where
+their own frontend lives. Then they build whatever frontend they like on the
+API. The same settings can also come from environment variables. Forked from
+Javaland.
 
 Django 5.2 + DRF + PostgreSQL 16, server-side sessions, no JWT, no paid APIs.
 
-## Making it your YSWS
+## For organizers: a backend in minutes
 
-Set these in `.env` (all optional; see `.env.example` for every variable):
+1. Deploy with the bare minimum: `SECRET_KEY`, `DATABASE_URL`,
+   `FIELD_ENCRYPTION_KEYS`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`.
+2. Run `python manage.py setup_code` on the server (or set `SETUP_CODE`), open
+   `/app/setup` and enter the code.
+3. Fill in the sections. Each save is live at once, with no redeploy:
+
+   | Section | What you enter |
+   | --- | --- |
+   | Program | Name, short id, tagline, Ari track, contact, Slack channel |
+   | Currency & payouts | Currency name and symbol, rate per approved hour, hour cap |
+   | Ship rules | Required / capped languages, source files, minimum hours (with presets) |
+   | Sign-in | Hack Club Auth client id and secret (the callback URL is shown to copy), sign-ups on/off, whether only verified accounts can ship |
+   | Hackatime | Hackatime OAuth client id and secret |
+   | Reviews | Your own reviewers, or Ari (program id, secrets, webhook URL to copy) |
+   | Shop | Items with pictures, prices and stock; open or close the shop |
+   | Integrations | Slack signing secret, Airtable sync |
+   | Your frontend | Public URL, where to land after sign-in, allowed frontend origins |
+
+4. Under **Sign-in**, sign in from the same browser: the first account through
+   becomes the admin and the setup code stops working. From then on only
+   admins open setup (also linked from the account menu).
+5. Build your frontend. **Your frontend** has the endpoint list, copy-paste
+   snippets (fetch client with CSRF, sign-in redirect, shipping a project,
+   same-origin proxies), the OpenAPI schema, the live API reference and a
+   `.env` export of the whole setup. Or fork `frontend/` (the participant
+   app) and restyle it.
+
+How it works: `apps/program` keeps one `ProgramConfig` row. Values the
+organizers entered override the env; anything they didn't falls back to it.
+Credentials are encrypted at rest and never sent back to the browser. Every
+save is checked as a whole (e.g. a required-language share needs a required
+language), and frontend origins entered there get CORS, CSRF and post-sign-in
+redirects.
+
+## Making it your YSWS with env vars
+
+Everything below can be set in the setup console instead; a value saved there
+wins over the env. Set these in `.env` (all optional; see `.env.example` for
+every variable):
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -24,6 +64,7 @@ Set these in `.env` (all optional; see `.env.example` for every variable):
 | `CURRENCY_NAME`, `CURRENCY_SYMBOL` | `Tokens`, `TK` | What the currency is called |
 | `CURRENCY_PER_HOUR` | `5` | Paid per approved hour |
 | `MAX_HOURS_PER_PROJECT` | none | Cap on paid hours per project |
+| `REQUIRE_VERIFICATION` | `false` | Only accounts Hack Club Auth reports as verified may ship |
 
 ### Project rules
 
@@ -266,6 +307,7 @@ apps/reviews/      ship submissions, Ari webhook, decisions
 apps/ledger/       append-only currency ledger
 apps/shop/         items, orders, fulfillment
 apps/integrations/ GitHub, Airtable, Slack, webhooks
+apps/program/      organizer setup console API, live config over env
 tests/             permission matrix, concurrency, webhook, project-check unit tests
 ```
 

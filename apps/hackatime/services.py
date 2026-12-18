@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import secrets
 
-from django.conf import settings
 from django.db import transaction
 
 from apps.accounts.models import User
@@ -13,6 +12,7 @@ from apps.accounts.oauth import generate_pkce_pair, generate_state
 from apps.audit.services import HACKATIME_CONNECTED, HACKATIME_DISCONNECTED, record_audit
 from apps.hackatime import client
 from apps.hackatime.models import HackatimeAccount
+from apps.program.conf import live
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ def start_connection(*, request) -> str:
     request.session[SESSION_STATE] = state
     request.session[SESSION_VERIFIER] = verifier
     return client.authorization_url(
-        redirect_uri=settings.HACKATIME_REDIRECT_URI or "",
+        redirect_uri=live.HACKATIME_REDIRECT_URI or "",
         state=state,
         code_challenge=challenge,
     )
@@ -55,7 +55,7 @@ def complete_connection(*, user: User, code: str, state: str, request) -> Hackat
 
     tokens = client.exchange_code(
         code=code,
-        redirect_uri=settings.HACKATIME_REDIRECT_URI or "",
+        redirect_uri=live.HACKATIME_REDIRECT_URI or "",
         code_verifier=verifier or None,
     )
     profile = client.fetch_profile(tokens.access_token)
@@ -111,7 +111,7 @@ def list_projects(*, user: User) -> list[client.HackatimeProject]:
     account = HackatimeAccount.objects.filter(user=user).first()
     if account is None or not account.access_token:
         raise NotLinked("No Hackatime account is linked.")
-    return client.list_projects(account.access_token, since=settings.HACKATIME_START_DATE)
+    return client.list_projects(account.access_token, since=live.HACKATIME_START_DATE)
 
 
 def sync_stats(*, user: User) -> dict[str, object]:
@@ -122,7 +122,7 @@ def sync_stats(*, user: User) -> dict[str, object]:
     if not account.hackatime_user_id:
         raise NotLinked("The linked account has no Hackatime user id; link it again.")
 
-    since = settings.HACKATIME_START_DATE
+    since = live.HACKATIME_START_DATE
     stats = client.fetch_stats(account.access_token, account.hackatime_user_id, since=since)
     projects = [
         str(project["name"])

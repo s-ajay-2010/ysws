@@ -16,6 +16,8 @@ from urllib.parse import quote, urlencode
 import httpx
 from django.conf import settings
 
+from apps.program.conf import live
+
 # Scopes needed to read a user's coding statistics.
 SCOPES = ("profile", "read")
 
@@ -77,10 +79,10 @@ def _request(
 
 def authorization_url(*, redirect_uri: str, state: str, code_challenge: str | None = None) -> str:
     """Build the consent-screen URL for one link attempt."""
-    if not settings.HACKATIME_CLIENT_ID:
+    if not live.HACKATIME_CLIENT_ID:
         raise HackatimeError("not_configured", "Hackatime sign-in is not configured.")
     query = {
-        "client_id": settings.HACKATIME_CLIENT_ID,
+        "client_id": live.HACKATIME_CLIENT_ID,
         "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": " ".join(SCOPES),
@@ -95,13 +97,13 @@ def authorization_url(*, redirect_uri: str, state: str, code_challenge: str | No
 def exchange_code(*, code: str, redirect_uri: str, code_verifier: str | None) -> HackatimeTokens:
     """Swap an authorization code for an access token. Never logs the response."""
     form = {
-        "client_id": settings.HACKATIME_CLIENT_ID or "",
+        "client_id": live.HACKATIME_CLIENT_ID or "",
         "code": code,
         "redirect_uri": redirect_uri,
         "grant_type": "authorization_code",
     }
-    if settings.HACKATIME_CLIENT_SECRET:
-        form["client_secret"] = settings.HACKATIME_CLIENT_SECRET
+    if live.HACKATIME_CLIENT_SECRET:
+        form["client_secret"] = live.HACKATIME_CLIENT_SECRET
     if code_verifier:
         form["code_verifier"] = code_verifier
 

@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/v1/", include("apps.shop.urls")),
     path("api/v1/", include("apps.common.urls")),
     path("api/v1/", include("apps.integrations.urls")),
+    path("api/v1/", include("apps.program.urls")),
     # Lightweight liveness probe for the platform / load balancer.
     path("healthz", lambda request: HttpResponse("ok", content_type="text/plain")),
     path("api/v1/schema", SpectacularAPIView.as_view(), name="schema"),

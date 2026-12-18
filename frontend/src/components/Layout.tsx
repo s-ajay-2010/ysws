@@ -1,4 +1,4 @@
-import { Coins, LogOut, Menu, Settings, Shield, X } from 'lucide-react'
+import { Coins, LogOut, Menu, Settings, Shield, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api, loginUrl } from '../lib/api'
@@ -55,9 +55,14 @@ function UserMenu() {
             <Settings className="size-4" /> Settings
           </Link>
           {user.is_admin && (
-            <a href="/admin" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-stone-50">
-              <Shield className="size-4" /> Admin panel
-            </a>
+            <>
+              <Link to="/setup" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-stone-50">
+                <SlidersHorizontal className="size-4" /> Program setup
+              </Link>
+              <a href="/admin" className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-stone-50">
+                <Shield className="size-4" /> Admin panel
+              </a>
+            </>
           )}
           <button onClick={signOut} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50">
             <LogOut className="size-4" /> Sign out

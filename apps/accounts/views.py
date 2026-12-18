@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import secrets
 import time
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import login, logout
@@ -43,6 +44,8 @@ from apps.audit.services import (
     try_record_audit,
 )
 from apps.common.ratelimit import ScopedRateThrottle, rate_limit
+from apps.program.conf import live
+from apps.program.services import claim_admin_if_unlocked
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +67,11 @@ def _safe_next(request: HttpRequest, candidate: str | None) -> str | None:
     if not candidate:
         return None
     candidate = candidate.strip()
+    # The organizer's own frontend (setup > Your frontend) may be on another host.
+    frontend_hosts = {urlsplit(origin).netloc for origin in live.FRONTEND_ORIGINS}
     if url_has_allowed_host_and_scheme(
         candidate,
-        allowed_hosts={request.get_host()},
+        allowed_hosts={request.get_host(), *frontend_hosts},
         require_https=request.is_secure(),
     ):
         return candidate
@@ -90,7 +95,7 @@ def _fail(request: HttpRequest, code: str, message: str, status_code: int) -> Js
 @rate_limit("auth_login")
 def login_view(request: HttpRequest) -> HttpResponse:
     """Start a sign-in: mint state/nonce/PKCE and redirect to Hack Club Auth."""
-    next_path = _safe_next(request, request.GET.get("next")) or settings.AUTH_POST_LOGIN_REDIRECT
+    next_path = _safe_next(request, request.GET.get("next")) or live.AUTH_POST_LOGIN_REDIRECT
 
     try:
         verifier, challenge = oauth.generate_pkce_pair()
@@ -120,7 +125,7 @@ def callback_view(request: HttpRequest) -> HttpResponse:
     nonce = request.session.pop(SESSION_NONCE, "")
     verifier = request.session.pop(SESSION_VERIFIER, "")
     next_path = _safe_next(request, request.session.pop(SESSION_NEXT, None)) or (
-        settings.AUTH_POST_LOGIN_REDIRECT
+        live.AUTH_POST_LOGIN_REDIRECT
     )
     started_at = request.session.pop(SESSION_STARTED_AT, None)
 
@@ -159,7 +164,7 @@ def callback_view(request: HttpRequest) -> HttpResponse:
         status_code = 503 if exc.code == "provider_unavailable" else 400
         return _fail(request, exc.code, exc.message, status_code)
 
-    if not settings.ALLOW_SIGNUPS and not User.objects.filter(hca_id=claims["sub"]).exists():
+    if not live.ALLOW_SIGNUPS and not User.objects.filter(hca_id=claims["sub"]).exists():
         try_record_audit(
             AUTH_SIGNUP_BLOCKED, request=request, metadata={"reason": "signups_closed"}
         )
@@ -186,6 +191,8 @@ def callback_view(request: HttpRequest) -> HttpResponse:
     # existed before this sign-in can never be reused.
     request.session.cycle_key()
     request.session["auth_at"] = int(time.time())
+    # First run: whoever signs in from the browser that unlocked setup becomes admin.
+    claim_admin_if_unlocked(request, user)
 
     record_audit(
         AUTH_LOGIN_SUCCEEDED,

@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.hackatime.client import HackatimeError, fetch_stats
 from apps.hackatime.models import HackatimeAccount
 from apps.integrations.github import GitHubClient, GitHubError, parse_repo_url
+from apps.program.conf import live
 from apps.projects.checks import CheckInput, CheckResult, CheckRules, evaluate, load_extra_checks
 from apps.projects.models import HackatimeLink, Project, ProjectState
 
@@ -79,7 +80,7 @@ def _from_hackatime(project: Project) -> tuple[dict[str, float], int | None]:
             account.access_token,
             account.hackatime_user_id,
             projects=names,
-            since=settings.HACKATIME_START_DATE,
+            since=live.HACKATIME_START_DATE,
         )
     except HackatimeError as exc:
         logger.warning("hackatime check failed: project=%s code=%s", project.pk, exc.code)

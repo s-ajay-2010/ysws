@@ -59,6 +59,8 @@ class EnvFlags:
     site_disabled: bool = False
     review_backend: str = "local"  # local | external
     allow_signups: bool = True
+    # Only accounts Hack Club Auth reports as verified may ship.
+    require_verification: bool = False
 
     # Feature toggles
     enable_shop: bool = True
@@ -149,6 +151,7 @@ def load_env_flags(env: Env) -> EnvFlags:
         site_disabled=env.bool("SITE_DISABLED", default=False),
         review_backend=review_backend,
         allow_signups=env.bool("ALLOW_SIGNUPS", default=True),
+        require_verification=env.bool("REQUIRE_VERIFICATION", default=False),
         enable_shop=env.bool("ENABLE_SHOP", default=True),
         airtable_sync_enabled=env.bool("AIRTABLE_SYNC_ENABLED", default=False),
         lang_required=lang_required,

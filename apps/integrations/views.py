@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import logging
 
-from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from apps.integrations.slack import verify_signature
+from apps.program.conf import live
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 @require_POST
 def slack_events(request: HttpRequest) -> HttpResponse:
     """Receive Slack event deliveries, verifying the signing secret."""
-    signing_secret = settings.SLACK_SIGNING_SECRET or ""
+    signing_secret = live.SLACK_SIGNING_SECRET or ""
     timestamp = request.headers.get("X-Slack-Request-Timestamp", "")
     signature = request.headers.get("X-Slack-Signature", "")
     if not verify_signature(signing_secret, timestamp, request.body, signature):
@@ -43,7 +43,7 @@ def slack_events(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_POST
 def slack_interactive(request: HttpRequest) -> HttpResponse:
-    signing_secret = settings.SLACK_SIGNING_SECRET or ""
+    signing_secret = live.SLACK_SIGNING_SECRET or ""
     timestamp = request.headers.get("X-Slack-Request-Timestamp", "")
     signature = request.headers.get("X-Slack-Signature", "")
     if not verify_signature(signing_secret, timestamp, request.body, signature):

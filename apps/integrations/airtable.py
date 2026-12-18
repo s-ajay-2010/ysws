@@ -1,7 +1,7 @@
 """Airtable integration.
 
 Best-effort sync of YSWS data into an Airtable base. Every call is guarded by
-``settings.AIRTABLE_SYNC_ENABLED`` and the configured credentials, so a missing
+``live.AIRTABLE_SYNC_ENABLED`` and the configured credentials, so a missing
 setup is a no-op rather than an error.
 """
 
@@ -11,7 +11,8 @@ import logging
 from typing import Any
 
 import httpx
-from django.conf import settings
+
+from apps.program.conf import live
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +32,8 @@ class AirtableClient:
         base_id: str | None = None,
         timeout: float = 10.0,
     ) -> None:
-        self.api_key = (api_key if api_key is not None else settings.AIRTABLE_API_KEY) or ""
-        self.base_id = (base_id if base_id is not None else settings.AIRTABLE_BASE_ID) or ""
+        self.api_key = (api_key if api_key is not None else live.AIRTABLE_API_KEY) or ""
+        self.base_id = (base_id if base_id is not None else live.AIRTABLE_BASE_ID) or ""
         self.timeout = timeout
 
     @property
@@ -65,7 +66,7 @@ class AirtableClient:
         return len(data.get("records", records))
 
     def sync_table(self, table: str, rows: list[dict[str, Any]]) -> int:
-        if not settings.AIRTABLE_SYNC_ENABLED:
+        if not live.AIRTABLE_SYNC_ENABLED:
             return 0
         if not self.configured:
             logger.info("airtable sync skipped: not configured")
@@ -74,7 +75,7 @@ class AirtableClient:
 
 
 def sync_users() -> int:
-    if not settings.AIRTABLE_SYNC_ENABLED:
+    if not live.AIRTABLE_SYNC_ENABLED:
         return 0
     from apps.accounts.models import User
 

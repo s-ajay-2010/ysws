@@ -10,11 +10,11 @@ from __future__ import annotations
 import json
 import logging
 
-from django.conf import settings
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from apps.program.conf import live
 from apps.reviews import ari, services
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ def _error(code: str, message: str, status: int) -> JsonResponse:
 @require_POST
 def ari_webhook(request: HttpRequest) -> JsonResponse:
     """Verify and apply one delivery. Ari retries anything but a 2xx."""
-    if not settings.ARI_WEBHOOK_SECRET:
+    if not live.ARI_WEBHOOK_SECRET:
         return _error("not_configured", "Ari webhooks are not configured.", 503)
 
     raw_body = request.body

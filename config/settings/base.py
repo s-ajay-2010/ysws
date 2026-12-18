@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "apps.ledger",
     "apps.shop",
     "apps.integrations",
+    "apps.program",
 ]
 
 MIDDLEWARE = [
@@ -79,7 +80,7 @@ MIDDLEWARE = [
     "apps.common.middleware.RequestIdMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
+    "apps.program.middleware.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.DeactivatedUserMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -268,6 +269,12 @@ HACKCLUB_SCOPES = env.list(
 AUTH_LOGIN_URL = env.str("AUTH_LOGIN_URL", default="/api/v1/auth/login")
 LOGIN_URL = AUTH_LOGIN_URL
 AUTH_POST_LOGIN_REDIRECT = env.str("AUTH_POST_LOGIN_REDIRECT", default="/home")
+
+# Organizer setup console (/app/setup, apps.program). Until an admin exists,
+# the console opens with this code, or one made by `manage.py setup_code`.
+SETUP_CODE = env.str("SETUP_CODE", default=None)
+# How long each process may reuse the setup row before reading it again.
+PROGRAM_CONFIG_TTL_SECONDS = env.float("PROGRAM_CONFIG_TTL_SECONDS", default=5.0, minimum=0.0)
 # How long a sign-in may stay in flight before its state is refused.
 AUTH_STATE_TTL_SECONDS = env.int("AUTH_STATE_TTL_SECONDS", default=600, minimum=60)
 AUTH_USER_MODEL = "accounts.User"
@@ -348,6 +355,7 @@ MAINTENANCE_EXEMPT_PATHS = [
 ]
 REVIEW_BACKEND = ENV_FLAGS.review_backend
 ALLOW_SIGNUPS = ENV_FLAGS.allow_signups
+REQUIRE_VERIFICATION = ENV_FLAGS.require_verification
 ENABLE_SHOP = ENV_FLAGS.enable_shop
 AIRTABLE_SYNC_ENABLED = ENV_FLAGS.airtable_sync_enabled
 
@@ -387,6 +395,9 @@ RATE_LIMITS: dict[str, tuple[int, int]] = {
     # Each project check makes GitHub calls with the shared token.
     "project_check": (60, 3600),
     "shop_order": (30, 3600),
+    # Guessing a setup code: few tries, long window.
+    "setup_unlock": (10, 3600),
+    "setup_write": (300, 3600),
     "api_default": (600, 3600),
 }
 

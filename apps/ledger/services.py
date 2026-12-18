@@ -8,11 +8,11 @@ and keeps the balance from being spent twice.
 
 from __future__ import annotations
 
-from django.conf import settings
 from django.db.models import Sum
 from django.db.models.functions import Coalesce
 
 from apps.ledger.models import LedgerEntry
+from apps.program.conf import live
 
 
 def balance_for(user) -> int:
@@ -46,9 +46,9 @@ def credit_ship(*, user, project, seconds: int) -> LedgerEntry | None:
     if seconds <= 0:
         return None
 
-    cap = settings.MAX_HOURS_PER_PROJECT
+    cap = live.MAX_HOURS_PER_PROJECT
     approved = min(seconds, cap * 3600) if cap else seconds
-    amount = round(approved / 3600 * settings.CURRENCY_PER_HOUR)
+    amount = round(approved / 3600 * live.CURRENCY_PER_HOUR)
 
     entry, _ = LedgerEntry.objects.get_or_create(
         project=project,

@@ -25,6 +25,7 @@ from apps.common.ratelimit import check_rate_limit
 from apps.hackatime import services as hackatime_services
 from apps.hackatime.client import HackatimeError, HackatimeProject
 from apps.hackatime.models import HackatimeAccount
+from apps.program.conf import live
 from apps.projects.checks import CheckStatus
 from apps.projects.models import HackatimeLink, Project
 from apps.projects.services import (
@@ -209,7 +210,7 @@ def _hackatime_projects(user) -> tuple[list[HackatimeProject], str]:
 def _check_rows(project: Project) -> list[dict]:
     """The automatic submission checks, in display order, from stored results."""
     missing = set(submission_problems(project))
-    since = settings.HACKATIME_START_DATE
+    since = live.HACKATIME_START_DATE
     hours = (project.total_seconds or 0) / 3600
     status = project.check_status
     rows = [
@@ -267,7 +268,7 @@ def _ship_context(project: Project, step: str, **extra) -> dict:
         "step": step,
         "steps": STEPS,
         "step_index": [key for key, _ in STEPS].index(step) if step in dict(STEPS) else 0,
-        "since": settings.HACKATIME_START_DATE,
+        "since": live.HACKATIME_START_DATE,
         **extra,
     }
 
@@ -479,7 +480,7 @@ def account_settings(request: HttpRequest) -> HttpResponse:
         "address": address,
         "has_address": any(value for _, value in address),
         "hackatime": HackatimeAccount.objects.filter(user=user).first(),
-        "hackatime_configured": bool(settings.HACKATIME_CLIENT_ID),
+        "hackatime_configured": bool(live.HACKATIME_CLIENT_ID),
         "hca_reconnect_url": f"{reverse('auth:login')}?{urlencode({'next': settings_url})}",
         "hackatime_connect_url": (
             f"{reverse('hackatime:connect')}?{urlencode({'next': settings_url})}"

@@ -14,6 +14,8 @@ from django.db import models
 from django.utils import timezone
 from django_fsm import ConcurrentTransitionMixin, FSMField, transition
 
+from apps.program.conf import live
+
 
 class ShopItem(models.Model):
     """Something a teen can buy with currency."""
@@ -51,7 +53,7 @@ class ShopItem(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.price} {settings.PROGRAM.currency_symbol})"
+        return f"{self.name} ({self.price} {live.PROGRAM.currency_symbol})"
 
 
 class OrderState(models.TextChoices):
