@@ -6,7 +6,8 @@ Rules:
   pass is open;
 * a reviewer can't review their own project, and the first and second pass of
   a round are done by two different people;
-* a claim lasts ``reviews.claim_hours``, then anyone eligible may take it;
+* a claim lasts ``reviews.claim_minutes`` at most, then anyone eligible may
+  take it (the panel releases it sooner, when its reviewer closes the tab);
 * approve opens the next pass; approving the last one approves the project and
   pays it, using the hours and quality score of the latest pass (first/second)
   that approved it;
@@ -45,7 +46,7 @@ class PipelineError(Exception):
 
 
 def claim_ttl() -> dt.timedelta:
-    return dt.timedelta(hours=settings.YSWS.reviews.claim_hours)
+    return dt.timedelta(minutes=settings.YSWS.reviews.claim_minutes)
 
 
 def claim_expired(review_pass: ReviewPass, now=None) -> bool:

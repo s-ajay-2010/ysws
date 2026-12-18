@@ -1,10 +1,20 @@
 // Built-in reviewer panel. Uses only the public reviewer API (/api/v1/review/),
 // so a program can replace this page with its own at any time.
+//
+// Claims: the review you hold is released when you open another one, press
+// Release, or close/reload the tab. Otherwise it expires after the program's
+// claim time (config.claim_minutes).
+//
+// Drafts: what you've typed into a review is kept in this browser for
+// config.draft_minutes, so an accidental close doesn't lose it. Reclaim the
+// review and it comes back.
 (() => {
-  let csrf = ""; let config = null; let stage = ""; let current = null;
+  let csrf = ""; let config = null; let stage = ""; let current = null; let held = null;
+  const DRAFT_PREFIX = "ysws-review-draft:";
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const hours = (s) => `${((s || 0) / 3600).toFixed(1)} h`;
+  const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const toast = (text) => { const t = $("toast"); t.textContent = text; t.hidden = false; setTimeout(() => (t.hidden = true), 3500); };
 
   async function api(path, opts = {}) {
@@ -16,6 +26,49 @@
     if (!res.ok) throw new Error((body && body.detail) || `Request failed (${res.status})`);
     return body;
   }
+
+  // -- drafts -------------------------------------------------------------------
+  const draftTtl = () => (config ? config.draft_minutes : 0) * 60_000;
+  function loadDraft(id) {
+    try {
+      const raw = localStorage.getItem(DRAFT_PREFIX + id);
+      if (!raw) return null;
+      const draft = JSON.parse(raw);
+      if (!draftTtl() || Date.now() - draft.at > draftTtl()) { localStorage.removeItem(DRAFT_PREFIX + id); return null; }
+      return draft;
+    } catch { return null; }
+  }
+  function saveDraft(id, form) {
+    if (!draftTtl()) return;
+    const data = new FormData(form);
+    const draft = { at: Date.now(), hours: data.get("hours"), quality: data.get("quality"), notes: data.get("notes") || "" };
+    try { localStorage.setItem(DRAFT_PREFIX + id, JSON.stringify(draft)); } catch { /* storage full or off */ }
+  }
+  const dropDraft = (id) => { try { localStorage.removeItem(DRAFT_PREFIX + id); } catch { /* ignore */ } };
+  function sweepDrafts() {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(DRAFT_PREFIX)) loadDraft(key.slice(DRAFT_PREFIX.length));
+      }
+    } catch { /* ignore */ }
+  }
+
+  // -- claims ----------------------------------------------------------------------
+  async function releaseHeld() {
+    if (!held) return;
+    const id = held; held = null;
+    try { await api(`review/passes/${id}/release`, { method: "POST" }); } catch { /* expired or decided */ }
+  }
+  // Closing or reloading the tab gives the review back at once. keepalive lets
+  // the request finish after the page is gone.
+  window.addEventListener("pagehide", () => {
+    if (!held) return;
+    fetch(`/api/v1/review/passes/${held}/release`, {
+      method: "POST", keepalive: true, credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf, "Content-Type": "application/json" },
+    });
+    held = null;
+  });
 
   function stages() {
     const nav = $("stages");
@@ -36,12 +89,13 @@
       <li class="item ${current && current.id === p.id ? "on" : ""}" data-id="${p.id}">
         <div><b>${esc(p.project.name)}</b></div>
         <small>${esc(p.stage_label)} · ${hours(p.project.total_seconds)} · ${esc(p.project.maker?.name)}</small>
-        <div>${p.status === "claimed" && !p.claim_expired ? '<span class="pill mine">yours</span>' : ""}${p.flags.length ? `<span class="pill flag">${p.flags.length} flag${p.flags.length > 1 ? "s" : ""}</span>` : ""}</div>
+        <div>${p.status === "claimed" && !p.claim_expired ? '<span class="pill mine">yours</span>' : ""}${p.flags.length ? `<span class="pill flag">${p.flags.length} flag${p.flags.length > 1 ? "s" : ""}</span>` : ""}${loadDraft(p.id) ? '<span class="pill">draft</span>' : ""}</div>
       </li>`).join("");
-    list.querySelectorAll(".item").forEach((li) => li.addEventListener("click", () => open(li.dataset.id)));
+    list.querySelectorAll(".item").forEach((li) => li.addEventListener("click", () => open(Number(li.dataset.id))));
   }
 
   async function open(id) {
+    if (held && held !== id) await releaseHeld();
     current = await api(`review/passes/${id}`);
     render(); loadQueue();
   }
@@ -49,10 +103,13 @@
   function render() {
     const p = current; const pr = p.project;
     const mine = p.status === "claimed" && p.reviewer && !p.claim_expired;
+    held = mine ? p.id : (held === p.id ? null : held);
     const q = config.quality;
     const isPass = p.stage !== "fraud";
     const earlier = p.history.filter((h) => h.status === "done" || h.status === "skipped" || h.round !== p.round);
     const upcoming = p.history.filter((h) => h.round === p.round && (h.status === "waiting" || h.status === "open" || h.status === "claimed"));
+    const draft = mine ? loadDraft(p.id) : null;
+    const logged = ((pr.total_seconds || 0) / 3600).toFixed(1);
     $("detail").innerHTML = `
       <span class="pill">${esc(p.stage_label)}</span><span class="pill">Round ${p.round}</span>
       <h3>${esc(pr.name)}</h3>
@@ -70,9 +127,10 @@
       ${earlier.length ? `<div class="history"><b>Earlier passes</b>${earlier.map((h) => `<div><small>Round ${h.round} · ${esc(h.stage_label)} · ${esc(h.decision || h.status)}${h.reviewer ? ` · ${esc(h.reviewer.name)}` : ""}${h.approved_seconds ? ` · ${hours(h.approved_seconds)}` : ""}${h.quality ? ` · ×${h.quality}` : ""}</small>${h.notes ? `<div>${esc(h.notes)}</div>` : ""}</div>`).join("")}</div>` : ""}
       ${mine ? `
       <form id="decide">
-        ${isPass ? `<label>Approved hours<input name="hours" type="number" step="0.1" min="0.1" max="${((pr.total_seconds || 0) / 3600).toFixed(1)}" value="${((pr.total_seconds || 0) / 3600).toFixed(1)}"></label>` : ""}
-        ${isPass && q.enabled ? `<label>Quality score (×${q.min} to ×${q.max})<input name="quality" type="number" step="0.05" min="${q.min}" max="${q.max}" value="${q.default}"></label>` : ""}
-        <label>Notes for the participant and the next reviewer<textarea name="notes" rows="4"></textarea></label>
+        <p class="muted">Yours until ${clock(p.claim_expires_at)}. Closing this tab hands it back.${draft ? ` Restored your unsaved review from ${clock(draft.at)}.` : ""}</p>
+        ${isPass ? `<label>Approved hours<input name="hours" type="number" step="0.1" min="0.1" max="${logged}" value="${esc(draft?.hours || logged)}"></label>` : ""}
+        ${isPass && q.enabled ? `<label>Quality score (×${q.min} to ×${q.max})<input name="quality" type="number" step="0.05" min="${q.min}" max="${q.max}" value="${esc(draft?.quality || q.default)}"></label>` : ""}
+        <label>Notes for the participant and the next reviewer<textarea name="notes" rows="4">${esc(draft?.notes || "")}</textarea></label>
         <div class="row">
           <button class="act approve" data-d="approve">${isPass ? "Approve" : "Clear"}</button>
           ${isPass ? '<button class="act changes" data-d="changes">Request changes</button>' : ""}
@@ -80,18 +138,27 @@
           <button class="act plain" type="button" id="release">Release</button>
         </div>
         ${config.reviewer_pay.enabled ? `<small class="muted">You earn ${config.reviewer_pay.per_review} per review${config.events.some((e) => Number(e.reviewer_multiplier) !== 1) ? ", event bonus included at payout" : ""}.</small>` : ""}
-      </form>` : `<div class="row" style="margin-top:16px"><button class="act approve" id="claim" ${p.status === "done" ? "disabled" : ""}>Claim this review</button></div>`}`;
+      </form>` : `<div class="row" style="margin-top:16px"><button class="act approve" id="claim" ${p.status === "done" ? "disabled" : ""}>Claim this review</button>${loadDraft(p.id) ? '<span class="muted">You have an unsaved draft for this one.</span>' : ""}</div>`}`;
 
     const claimBtn = $("claim");
     if (claimBtn) claimBtn.addEventListener("click", async () => {
-      try { current = await api(`review/passes/${p.id}/claim`, { method: "POST" }); render(); loadQueue(); } catch (e) { toast(e.message); }
+      try {
+        if (held && held !== p.id) await releaseHeld();
+        current = await api(`review/passes/${p.id}/claim`, { method: "POST" }); render(); loadQueue();
+      } catch (e) { toast(e.message); }
     });
     const rel = $("release");
     if (rel) rel.addEventListener("click", async () => {
-      try { current = await api(`review/passes/${p.id}/release`, { method: "POST" }); render(); loadQueue(); } catch (e) { toast(e.message); }
+      try {
+        held = null;
+        current = await api(`review/passes/${p.id}/release`, { method: "POST" }); render(); loadQueue();
+      } catch (e) { toast(e.message); }
     });
     const form = $("decide");
-    if (form) form.querySelectorAll("button[data-d]").forEach((b) => b.addEventListener("click", async (ev) => {
+    if (!form) return;
+    let saveTimer = null;
+    form.addEventListener("input", () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveDraft(p.id, form), 400); });
+    form.querySelectorAll("button[data-d]").forEach((b) => b.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const data = new FormData(form);
       const body = { decision: b.dataset.d, notes: data.get("notes") || "" };
@@ -99,10 +166,11 @@
       if (data.get("quality")) body.quality = Number(data.get("quality"));
       try {
         await api(`review/passes/${p.id}/decide`, { method: "POST", body: JSON.stringify(body) });
+        held = null; clearTimeout(saveTimer); dropDraft(p.id);
         toast("Decision saved.");
         current = null; $("detail").innerHTML = '<p class="muted">Pick a ship from the queue.</p>';
         loadQueue();
-      } catch (e) { toast(e.message); }
+      } catch (e) { saveDraft(p.id, form); toast(e.message); }
     }));
   }
 
@@ -110,6 +178,7 @@
     try {
       csrf = (await api("session")).csrf_token;
       config = await api("review/config");
+      sweepDrafts();
       stages(); loadQueue();
     } catch (e) { $("queue").innerHTML = `<li class="muted">${esc(e.message)}</li>`; }
   })();

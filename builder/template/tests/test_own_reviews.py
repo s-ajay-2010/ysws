@@ -213,7 +213,7 @@ def test_a_claim_expires_and_someone_else_can_take_it(own, people):
     assert _api(people["fraud"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 200
     assert _api(people["first"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 409
     ReviewPass.objects.filter(pk=fraud.pk).update(
-        claimed_at=timezone.now() - dt.timedelta(hours=25)
+        claimed_at=timezone.now() - dt.timedelta(minutes=61)
     )
     assert _api(people["first"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 200
 
@@ -286,6 +286,47 @@ def test_the_panel_opens_for_reviewers_only(own, people):
     client.force_login(people["first"])
     page = client.get("/review")
     assert page.status_code == 200 and b"reviewing/panel.js" in page.content
+
+
+def test_claims_can_be_shorter_than_an_hour(own, people):
+    own.YSWS = parse_spec(_spec(reviews={"mode": "own", "claim_minutes": 15, "draft_minutes": 90}))
+    project = _project(people["maker"])
+    _ship(project)
+    fraud = _open_pass(project, "fraud")
+    assert _api(people["fraud"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 200
+    ReviewPass.objects.filter(pk=fraud.pk).update(
+        claimed_at=timezone.now() - dt.timedelta(minutes=10)
+    )
+    assert _api(people["first"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 409
+    ReviewPass.objects.filter(pk=fraud.pk).update(
+        claimed_at=timezone.now() - dt.timedelta(minutes=16)
+    )
+    assert _api(people["first"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 200
+
+    config = _api(people["second"]).get("/api/v1/review/config").json()
+    assert config["claim_minutes"] == 15 and config["draft_minutes"] == 90
+
+
+def test_releasing_hands_the_review_back_at_once(own, people):
+    project = _project(people["maker"])
+    _ship(project)
+    fraud = _open_pass(project, "fraud")
+    api = _api(people["fraud"])
+    assert api.post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 200
+    # Only the holder can release it.
+    assert (
+        _api(people["first"]).post(f"/api/v1/review/passes/{fraud.pk}/release").status_code == 409
+    )
+    assert api.post(f"/api/v1/review/passes/{fraud.pk}/release").status_code == 200
+    assert _api(people["first"]).post(f"/api/v1/review/passes/{fraud.pk}/claim").status_code == 200
+
+
+def test_claim_and_draft_times_are_bounded():
+    with pytest.raises(SpecError) as caught:
+        parse_spec({"reviews": {"claim_minutes": 2, "draft_minutes": -1}})
+    assert "claim_minutes" in str(caught.value) and "draft_minutes" in str(caught.value)
+    with pytest.raises(SpecError):
+        parse_spec({"reviews": {"claim_minutes": 7.5}})
 
 
 # -- fraud flags ---------------------------------------------------------------------

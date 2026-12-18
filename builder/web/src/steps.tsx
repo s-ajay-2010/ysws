@@ -18,7 +18,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { STAGE_LABELS, slugify, type Blueprint, type Stage } from './blueprint'
-import { Card, FeatureCard, Field, NumberInput, StepHeader, Tags, Text, Toggle, inputClass } from './ui'
+import { Card, DurationInput, FeatureCard, Field, NumberInput, StepHeader, Tags, Text, Toggle, inputClass } from './ui'
 
 export type Update = (fn: (draft: Blueprint) => void) => void
 type Props = { bp: Blueprint; update: Update }
@@ -30,14 +30,14 @@ export function ProgramStep({ bp, update }: Props) {
       <StepHeader step={1} title="Your program">
         The basics. Everything here can be changed later in the generated backend.
       </StepHeader>
-      <Card className="grid gap-5 sm:grid-cols-2">
+      <Card className="grid gap-5 @xl:grid-cols-2">
         <Field label="Program name">
           <Text value={p.name} placeholder="Pixel Forge" onChange={(v) => update((d) => void (d.program.name = v))} />
         </Field>
         <Field label="Short id" hint={`Used in URLs and sent to Ari. Leave empty for “${slugify(p.name)}”.`}>
           <Text value={p.slug} placeholder={slugify(p.name)} onChange={(v) => update((d) => void (d.program.slug = v))} />
         </Field>
-        <div className="sm:col-span-2">
+        <div className="@xl:col-span-2">
           <Field label="Tagline">
             <Text value={p.tagline} onChange={(v) => update((d) => void (d.program.tagline = v))} />
           </Field>
@@ -65,7 +65,7 @@ export function PayoutsStep({ bp, update }: Props) {
         What participants earn per approved hour, and the multipliers that boost it. Multipliers stack: a 1.5× first
         ship during a 2× event pays 3×.
       </StepHeader>
-      <Card className="mb-6 grid gap-5 sm:grid-cols-4">
+      <Card className="mb-6 grid grid-cols-2 gap-5 @2xl:grid-cols-4">
         <Field label="Currency name">
           <Text value={c.name} onChange={(v) => update((d) => void (d.currency.name = v))} />
         </Field>
@@ -179,40 +179,44 @@ export function EventsStep({ bp, update }: Props) {
       {on && (
         <div className="mt-4 space-y-3">
           {bp.events.map((event, i) => (
-            <Card key={i} className="grid gap-4 p-5 sm:grid-cols-[1.4fr_1fr_1fr_0.7fr_0.7fr_auto] sm:items-end">
-              <Field label="Name">
-                <Text value={event.name} onChange={(v) => update((d) => void (d.events[i].name = v))} />
-              </Field>
-              <Field label="Starts">
-                <input
-                  type="datetime-local"
-                  className={inputClass}
-                  value={isoLocal(event.starts_at)}
-                  onChange={(e) => update((d) => void (d.events[i].starts_at = new Date(e.target.value).toISOString()))}
-                />
-              </Field>
-              <Field label="Ends">
-                <input
-                  type="datetime-local"
-                  className={inputClass}
-                  value={isoLocal(event.ends_at)}
-                  onChange={(e) => update((d) => void (d.events[i].ends_at = new Date(e.target.value).toISOString()))}
-                />
-              </Field>
-              <Field label="Ship hours">
-                <NumberInput value={event.ship_multiplier} step={0.1} min={0} onChange={(v) => update((d) => void (d.events[i].ship_multiplier = v ?? 1))} suffix="×" />
-              </Field>
-              <Field label="Reviewer pay">
-                <NumberInput value={event.reviewer_multiplier} step={0.1} min={0} onChange={(v) => update((d) => void (d.events[i].reviewer_multiplier = v ?? 1))} suffix="×" />
-              </Field>
+            <Card key={i} className="relative p-5">
               <button
                 type="button"
-                className="mb-1 rounded-full p-2 text-stone-400 hover:bg-red-50 hover:text-red-600"
+                className="absolute top-3 right-3 rounded-full p-2 text-stone-400 hover:bg-red-50 hover:text-red-600"
                 aria-label={`Remove ${event.name}`}
                 onClick={() => update((d) => void d.events.splice(i, 1))}
               >
                 <Trash2 className="size-4" />
               </button>
+              <div className="grid grid-cols-2 gap-4 @4xl:grid-cols-[1.4fr_1.2fr_1.2fr_0.8fr_0.8fr] @4xl:items-end">
+                <div className="col-span-2 pr-10 @4xl:col-span-1 @4xl:pr-0">
+                  <Field label="Name">
+                    <Text value={event.name} onChange={(v) => update((d) => void (d.events[i].name = v))} />
+                  </Field>
+                </div>
+                <Field label="Starts">
+                  <input
+                    type="datetime-local"
+                    className={`${inputClass} min-w-0`}
+                    value={isoLocal(event.starts_at)}
+                    onChange={(e) => e.target.value && update((d) => void (d.events[i].starts_at = new Date(e.target.value).toISOString()))}
+                  />
+                </Field>
+                <Field label="Ends">
+                  <input
+                    type="datetime-local"
+                    className={`${inputClass} min-w-0`}
+                    value={isoLocal(event.ends_at)}
+                    onChange={(e) => e.target.value && update((d) => void (d.events[i].ends_at = new Date(e.target.value).toISOString()))}
+                  />
+                </Field>
+                <Field label="Ship hours ×">
+                  <NumberInput value={event.ship_multiplier} step={0.1} min={0} onChange={(v) => update((d) => void (d.events[i].ship_multiplier = v ?? 1))} suffix="×" />
+                </Field>
+                <Field label="Reviewer pay ×">
+                  <NumberInput value={event.reviewer_multiplier} step={0.1} min={0} onChange={(v) => update((d) => void (d.events[i].reviewer_multiplier = v ?? 1))} suffix="×" />
+                </Field>
+              </div>
             </Card>
           ))}
           <button
@@ -288,12 +292,12 @@ export function ReviewsStep({ bp, update }: Props) {
                 Fraud check stage
               </label>
             </div>
-            <ol className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <ol className="mt-5 flex flex-col gap-2 @2xl:flex-row @2xl:items-center">
               {stages.map((stage, i) => (
-                <li key={stage} className="flex items-center gap-2 sm:contents">
+                <li key={stage} className="flex items-center gap-2 @2xl:contents">
                   <div className={`flex flex-1 items-center gap-3 rounded-2xl p-3 ring-1 ${stage === 'fraud' ? 'bg-red-50 ring-red-200' : 'bg-stone-50 ring-stone-200'}`}>
                     <span className="grid size-7 place-items-center rounded-full bg-white text-sm font-bold ring-1 ring-stone-200">{i + 1}</span>
-                    <span className="flex-1 font-medium">{STAGE_LABELS[stage]}</span>
+                    <span className="flex-1 font-medium whitespace-nowrap">{STAGE_LABELS[stage]}</span>
                     <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} earlier`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg p-1 text-stone-400 hover:bg-white hover:text-stone-800 disabled:opacity-30">
                       <ArrowUp className="size-4" />
                     </button>
@@ -301,13 +305,16 @@ export function ReviewsStep({ bp, update }: Props) {
                       <ArrowDown className="size-4" />
                     </button>
                   </div>
-                  {i < stages.length - 1 && <span className="hidden text-stone-300 sm:block">→</span>}
+                  {i < stages.length - 1 && <span className="hidden text-stone-300 @2xl:block">→</span>}
                 </li>
               ))}
             </ol>
-            <div className="mt-5 grid gap-4 sm:grid-cols-3">
-              <Field label="A claim lasts" hint="Then another reviewer can take it.">
-                <NumberInput value={bp.reviews.claim_hours} min={1} onChange={(v) => update((d) => void (d.reviews.claim_hours = v ?? 24))} suffix="h" />
+            <div className="mt-5 grid gap-4 @xl:grid-cols-2">
+              <Field label="A claim lasts at most" hint="Closing the review tab hands it back at once; this caps it otherwise (at least 5 minutes).">
+                <DurationInput minutes={bp.reviews.claim_minutes} min={5} onChange={(v) => update((d) => void (d.reviews.claim_minutes = v))} />
+              </Field>
+              <Field label="Keep unsaved reviews for" hint="In the reviewer’s browser, so an accidental close doesn’t lose their notes. 0 turns it off.">
+                <DurationInput minutes={bp.reviews.draft_minutes} onChange={(v) => update((d) => void (d.reviews.draft_minutes = v))} />
               </Field>
             </div>
           </Card>
@@ -319,7 +326,7 @@ export function ReviewsStep({ bp, update }: Props) {
                 <h3 className="font-semibold">Fraud flags</h3>
               </div>
               <p className="mb-4 text-sm text-stone-500">Raised automatically when a project ships and shown to every reviewer. They never decide on their own.</p>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 @xl:grid-cols-2">
                 <Field label="Flag more than this per day of the project">
                   <NumberInput value={f.max_hours_per_day} min={1} max={24} onChange={(v) => update((d) => void (d.fraud.max_hours_per_day = v ?? 14))} suffix="h" />
                 </Field>
@@ -350,7 +357,7 @@ export function RulesStep({ bp, update }: Props) {
       <StepHeader step={5} title="Ship rules">
         What a project must be before it can ship. Checked automatically from Hackatime and the GitHub repo.
       </StepHeader>
-      <Card className="grid gap-5 sm:grid-cols-2">
+      <Card className="grid gap-5 @xl:grid-cols-2">
         <Field label="Required languages" hint="Empty: any language.">
           <Tags value={r.lang_required} placeholder="Java, Kotlin" onChange={(v) => update((d) => void (d.rules.lang_required = v))} />
         </Field>

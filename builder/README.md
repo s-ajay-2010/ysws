@@ -13,7 +13,7 @@ the frontend.
 | Program | Name, short id, tagline, track, Slack channel, contact email |
 | Payouts | Currency, rate per approved hour, hour cap; **quality score** multiplier (range and default), **first-ship bonus**, **streak bonus** (step and cap), **reviewer pay** per review |
 | Events | **Limited-time events**, each with its own multiplier for shipped hours and for reviewer pay |
-| Reviews | Hack Club's Ari, or **their own reviewers**: a **fraud check, 1st pass and 2nd pass in any order** (fraud optional; the 1st and 2nd pass are always two different reviewers), claim length, **fraud flag** thresholds |
+| Reviews | Hack Club's Ari, or **their own reviewers**: a **fraud check, 1st pass and 2nd pass in any order** (fraud optional; the 1st and 2nd pass are always two different reviewers), claim cap (minutes or hours; the panel also hands a claim back when its reviewer closes the tab), how long unsaved reviews are kept in the reviewer’s browser, **fraud flag** thresholds |
 | Ship rules | Required / capped languages, source files, minimum hours, start date |
 | Extras | Verified accounts only, open sign-ups, shop, Slack, Airtable |
 | Create | Connect GitHub, pick the owner (them or an org) and repo name, create; or download a zip |
@@ -30,7 +30,7 @@ deploy steps, a `.env.example`, CI and the full test suite. On top of the full
 site's backend it has:
 
 - **Own review pipeline** (`apps/reviewing`): one pass per stage in the chosen
-  order; claims that expire; nobody reviews their own project; the 1st and 2nd
+  order; claims released when the reviewer closes the tab and capped by the claim time; unsaved reviews kept in the browser for the chosen time; nobody reviews their own project; the 1st and 2nd
   pass by different people; "changes" or "reject" ends the round; approving
   the last pass pays the ship with the hours and quality score of the latest
   approving pass. API at `/api/v1/review/` and a built-in reviewer panel at

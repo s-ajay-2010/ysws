@@ -71,7 +71,12 @@ class EventSpec:
 class Reviews:
     mode: str = "ari"  # ari | own
     stages: tuple[str, ...] = STAGES
-    claim_hours: int = 24
+    # How long a claim holds before anyone may take it (the cap; the panel
+    # also releases a claim as soon as its reviewer closes the tab).
+    claim_minutes: int = 60
+    # How long the panel keeps a reviewer's unsaved review in their browser
+    # (0 = not at all), so an accidental close doesn't lose it.
+    draft_minutes: int = 24 * 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,8 +189,23 @@ def parse_spec(data: dict[str, Any]) -> Spec:
     reviews = Reviews(
         mode=mode,
         stages=tuple(stages),
-        claim_hours=_num(
-            errors, "reviews.claim_hours", r.get("claim_hours"), 24, lo=1, hi=24 * 14, integer=True
+        claim_minutes=_num(
+            errors,
+            "reviews.claim_minutes",
+            r.get("claim_minutes"),
+            60,
+            lo=5,
+            hi=14 * 24 * 60,
+            integer=True,
+        ),
+        draft_minutes=_num(
+            errors,
+            "reviews.draft_minutes",
+            r.get("draft_minutes"),
+            24 * 60,
+            lo=0,
+            hi=30 * 24 * 60,
+            integer=True,
         ),
     )
 

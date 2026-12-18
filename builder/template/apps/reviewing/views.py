@@ -51,7 +51,8 @@ def config_view(request):
     return Response(
         {
             "stages": [{"key": s, "label": Stage(s).label} for s in spec.reviews.stages],
-            "claim_hours": spec.reviews.claim_hours,
+            "claim_minutes": spec.reviews.claim_minutes,
+            "draft_minutes": spec.reviews.draft_minutes,
             "quality": {"enabled": q.enabled, "min": q.min, "max": q.max, "default": q.default},
             "reviewer_pay": {
                 "enabled": spec.reviewer_pay.enabled,

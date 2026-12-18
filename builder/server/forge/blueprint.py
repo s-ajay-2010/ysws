@@ -38,7 +38,12 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
         "hackatime_start_date": None,
     },
     "signin": {"allow_signups": True, "require_verification": True},
-    "reviews": {"mode": "own", "stages": ["fraud", "first_pass", "second_pass"], "claim_hours": 24},
+    "reviews": {
+        "mode": "own",
+        "stages": ["fraud", "first_pass", "second_pass"],
+        "claim_minutes": 60,
+        "draft_minutes": 24 * 60,
+    },
     "reviewer_pay": {"enabled": False, "per_review": 2},
     "multipliers": {
         "quality": {"enabled": False, "min": 0.5, "max": 2, "default": 1},
