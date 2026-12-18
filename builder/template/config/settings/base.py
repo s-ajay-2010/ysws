@@ -339,6 +339,8 @@ ARI_API_BASE = env.str("ARI_API_BASE", default="https://webhooks.ari.hackclub.co
 # Hack Club NDA service (GET {base}/api/v1/nda_status/<slack id or email>).
 # Needed when ysws.json has reviews.require_nda.
 NDA_API_BASE = env.str("NDA_API_BASE", default=None)
+if NDA_API_BASE:  # accept the endpoint's own URL (…/api/v1/nda_status) too
+    NDA_API_BASE = NDA_API_BASE.rstrip("/").removesuffix("/api/v1/nda_status").rstrip("/")
 NDA_TIMEOUT_SECONDS = env.float("NDA_TIMEOUT_SECONDS", default=5.0, minimum=1.0)
 # How long a lookup is reused: signatures don't expire mid-session, but a new
 # signature should count quickly.

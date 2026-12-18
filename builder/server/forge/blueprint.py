@@ -182,6 +182,7 @@ def to_ysws(blueprint: dict) -> tuple[dict, list[str]]:
     env_block = _env(bp)
     reviews = dict(bp["reviews"])
     nda_base = str(reviews.pop("nda_api_base", "") or settings.NDA_API_BASE or "").rstrip("/")
+    nda_base = nda_base.removesuffix("/api/v1/nda_status").rstrip("/")
     if reviews["mode"] == "own" and reviews.get("require_nda"):
         parts = urlsplit(nda_base)
         local = parts.hostname in ("localhost", "127.0.0.1")

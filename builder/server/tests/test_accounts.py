@@ -242,3 +242,16 @@ def test_supabase_urls_are_cleaned_for_the_pooler():
     assert config["DISABLE_SERVER_SIDE_CURSORS"] is True
     assert config["OPTIONS"]["prepare_threshold"] is None
     assert "supa" not in config["OPTIONS"]
+
+
+def test_nda_endpoint_url_is_accepted_as_the_base(client, settings):
+    bp = _bp(
+        reviews={
+            "mode": "own",
+            "stages": ["fraud", "first_pass", "second_pass"],
+            "require_nda": True,
+            "nda_api_base": "https://nda.example.org/api/v1/nda_status/",
+        }
+    )
+    data = _post(client, "/api/validate", {"blueprint": bp}).json()
+    assert data["ysws"]["env"]["NDA_API_BASE"] == "https://nda.example.org"

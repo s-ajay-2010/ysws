@@ -147,6 +147,8 @@ BUILDER_DEV_LOGIN = DEBUG and _bool("BUILDER_DEV_LOGIN", True)
 # service (GET {base}/api/v1/nda_status/<slack id or email>); generated
 # backends get the same URL for their reviewers' check.
 NDA_API_BASE = os.environ.get("NDA_API_BASE", "").rstrip("/")
+# Accept the endpoint's own URL too (…/api/v1/nda_status): keep only the base.
+NDA_API_BASE = NDA_API_BASE.removesuffix("/api/v1/nda_status").rstrip("/")
 BUILDER_REQUIRE_NDA = _bool("BUILDER_REQUIRE_NDA", True)
 NDA_SIGN_URL = os.environ.get("NDA_SIGN_URL", "")
 
