@@ -102,14 +102,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: builder/template
+        working-directory: template
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: builder/template/requirements/*.txt
+          cache-dependency-path: template/requirements/*.txt
       - name: Install dependencies
         run: pip install -r requirements/dev.txt
       - name: Ruff
@@ -124,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: builder/server
+        working-directory: server
     env:
       DEBUG: "1"
       DJANGO_SETTINGS_MODULE: builder_site.settings
@@ -135,8 +135,8 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: |
-            builder/requirements.txt
-            builder/server/requirements-dev.txt
+            requirements.txt
+            server/requirements-dev.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Ruff
@@ -149,14 +149,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: builder/web
+        working-directory: web
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: builder/web/package-lock.json
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run build

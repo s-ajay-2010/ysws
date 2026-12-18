@@ -1,0 +1,2 @@
+# Kept in one place: requirements.txt at the repo root (Vercel installs it from there).
+-r ../requirements.txt

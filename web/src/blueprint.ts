@@ -1,5 +1,5 @@
 // The builder's form state: one "blueprint" posted to the builder API.
-// Mirrors builder/server/forge/blueprint.py (DEFAULT_BLUEPRINT).
+// Mirrors server/forge/blueprint.py (DEFAULT_BLUEPRINT).
 
 export type Stage = 'fraud' | 'first_pass' | 'second_pass'
 

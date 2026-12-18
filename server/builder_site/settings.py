@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[1]  # builder/server
-BUILDER_DIR = BASE_DIR.parent  # builder/
+BASE_DIR = Path(__file__).resolve().parents[1]  # server/
+BUILDER_DIR = BASE_DIR.parent  # the repo root
 TEMPLATE_DIR = Path(os.environ.get("BUILDER_TEMPLATE_DIR") or BUILDER_DIR / "template")
 WEB_DIST = BUILDER_DIR / "web" / "dist"
 

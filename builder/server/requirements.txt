@@ -1,2 +1,0 @@
-# Kept in one place: builder/requirements.txt (Vercel installs it from there).
--r ../requirements.txt
