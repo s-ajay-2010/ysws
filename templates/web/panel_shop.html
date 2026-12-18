@@ -1,0 +1,48 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shop items - {{ program.name }} panel</title>
+<link rel="stylesheet" href="{% static 'web/style.css' %}?v=13">
+<link rel="stylesheet" href="{% static 'web/panel.css' %}?v=7">
+</head>
+<body>
+<nav>
+<a href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'web:index' %}{% endif %}">Home</a><a href="{% url 'web:shop' %}">Shop</a><a href="{% url 'web:orders' %}">Orders</a><a href="{% url 'web:docs' %}">Docs</a><a href="{% url 'web:panel' %}" class="on">Panel</a>
+<span class="sp"></span>
+{% include "web/_account.html" %}
+</nav>
+<main class="panel">
+<div class="tabs"><a href="{% url 'web:panel' %}">Overview</a><a href="{% url 'web:panel_orders' %}">Orders</a><a href="{% url 'web:panel_shop' %}" class="on">Shop items</a><a href="{% url 'web:panel_users' %}">Users</a><a href="{% url 'admin:index' %}">Django admin</a></div>
+{% include "web/_messages.html" %}
+<h1>Shop items</h1>
+{% if items %}<div class="tb"><button type="button" class="sm" id="newi">+ New item</button></div>{% endif %}
+<div class="pg shop-pg" id="pg">
+{% for i in items %}<div class="pj si{% if not i.is_active %} off{% endif %}" data-id="{{ i.pk }}" data-n="{{ i.name }}" data-s="{{ i.description }}" data-p="{{ i.price }}" data-st="{{ i.stock }}" data-a="{{ i.is_active|yesno:'1,' }}" data-img="{% if i.image %}{{ i.image.url }}{% endif %}">
+<button type="button" class="sm ed" data-act="edit" title="Edit {{ i.name }}">Edit</button>
+<div class="img">{% if i.image %}<img src="{{ i.image.url }}" alt="{{ i.name }}">{% else %}<span>No picture</span>{% endif %}</div>
+<div class="ds"><b>{{ i.name }}</b><span class="meta">{{ i.price }} {{ program.currency_symbol }} &middot; {{ i.hours_equivalent }} h &middot; {{ i.stock }} in stock{% if not i.is_active %} &middot; hidden{% endif %}{% if i.order_count %} &middot; {{ i.order_count }} order{{ i.order_count|pluralize }}{% endif %}</span>{{ i.description }}</div>
+<form class="bt item-del" method="post" data-name="{{ i.name }}">{% csrf_token %}
+<input type="hidden" name="item_id" value="{{ i.pk }}"><input type="hidden" name="action" value="delete">
+{% if i.order_count %}<button type="submit" disabled title="This item has orders. Untick Visible in shop to hide it instead.">Delete</button>
+{% else %}<button type="submit">Delete</button>{% endif %}
+</form></div>
+{% empty %}<button type="button" class="pj new" id="newi">+ New item</button>
+{% endfor %}
+</div>
+</main>
+<div id="md"><form class="mb" method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+<input type="hidden" name="item_id"><input type="hidden" name="stock_was">
+<label class="up" id="cv"><span>Upload picture</span><img alt="" hidden><input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>
+<label class="rm" hidden><input type="checkbox" name="image-clear"> Remove the picture</label>
+<input type="text" id="mn" name="name" placeholder="The item's name" maxlength="120">
+<textarea id="mdsc" name="description" placeholder="write a description of the item"></textarea>
+<div class="nums"><label>Price <input type="number" name="price" min="1" step="1"> {{ program.currency_symbol }}</label><label>Stock <input type="number" name="stock" min="0" step="1"></label></div>
+<label class="vis"><input type="checkbox" name="is_active"> Visible in shop</label>
+<p class="err" id="merr"></p>
+<button type="submit" class="sv">Save</button>
+</form></div>
+<script src="{% static 'web/panel_shop.js' %}?v=2" defer></script>
+</body>
+</html>

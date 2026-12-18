@@ -1,0 +1,74 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ship {{ project.name }} - {{ program.name }}</title>
+<link rel="stylesheet" href="{% static 'web/style.css' %}?v=13"></head>
+<body>
+<nav>
+<a href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'web:index' %}{% endif %}" class="on">Home</a><a href="{% url 'web:shop' %}">Shop</a>{% if user.is_authenticated %}<a href="{% url 'web:orders' %}">Orders</a>{% endif %}<a href="{% url 'web:docs' %}">Docs</a>
+<span class="sp"></span>
+{% include "web/_account.html" %}
+</nav>
+<main><div class="sc">
+<h1>Ship {{ project.name }}</h1>
+<p class="sub">{{ project.get_state_display }}{% if project.reviewer_notes %} · {{ project.reviewer_notes }}{% endif %}</p>
+{% if not locked %}<ol class="steps">{% for key, label in steps %}<li class="{% if forloop.counter0 < step_index %}done{% elif key == step %}on{% endif %}">{{ forloop.counter }}. {{ label }}</li>{% endfor %}</ol>{% endif %}
+{% include "web/_messages.html" %}
+
+{% if step == "details" %}
+<form method="post" action="{% url 'web:ship_project' project.pk %}" class="ship-details">
+{% csrf_token %}<input type="hidden" name="step" value="details">
+{% for e in form.non_field_errors %}<p class="err" role="alert">{{ e }}</p>{% endfor %}
+{% for field in form %}{% if field.name != "hackatime_projects" %}<div class="fl"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for e in field.errors %}<p class="err">{{ e }}</p>{% endfor %}</div>{% endif %}{% endfor %}
+<div class="fl ht">
+<label for="ht-search">Hackatime projects</label>
+<small>{{ form.hackatime_projects.help_text }}{% if since %} Only time logged since {{ since|date:"j M Y" }} counts.{% endif %}</small>
+{% if hackatime == "not_linked" %}<p class="nt">Connect your Hackatime account to pick projects. <a href="{% url 'hackatime:connect' %}">Connect Hackatime</a></p>
+{% elif hackatime == "unavailable" %}<p class="nt">Hackatime can't be reached right now, so only projects you already linked are listed. Try again in a minute.</p>{% endif %}
+{% if options %}<input type="search" id="ht-search" placeholder="Search your Hackatime projects" autocomplete="off">
+<ul class="ht-list" id="ht-list">{% for o in options %}<li data-name="{{ o.name|lower }}"><label class="{% if o.taken_by %}taken{% endif %}"><input type="checkbox" name="hackatime_projects" value="{{ o.name }}"{% if o.checked %} checked{% endif %}{% if o.taken_by %} disabled{% endif %}><span>{{ o.name }}</span><em>{% if o.taken_by %}linked to {{ o.taken_by }}{% else %}{{ o.hours|floatformat:1 }} h{% endif %}</em></label></li>{% endfor %}</ul>
+<p class="ht-none" id="ht-none" hidden>No projects match.</p>
+{% elif hackatime != "not_linked" %}<p class="nt">No Hackatime projects with time{% if since %} since {{ since|date:"j M Y" }}{% endif %} yet.</p>{% endif %}
+{% for e in form.hackatime_projects.errors %}<p class="err">{{ e }}</p>{% endfor %}
+</div>
+<div class="nav-b"><a class="bk" href="{% url 'web:home' %}">Cancel</a><button class="go" type="submit">Continue to checks</button></div>
+</form>
+
+{% elif step == "checks" %}
+<h2 class="sh">Automatic checks</h2>
+<ul class="rows">{% for r in rows %}<li class="{% if r.ok %}ok{% else %}bad{% endif %}"><b>{% if r.ok %}&#x2713;{% else %}&#x2715;{% endif %}</b><span>{{ r.label }}<small>{{ r.detail }}</small></span></li>{% endfor %}</ul>
+<form method="post" action="{% url 'web:ship_project' project.pk %}">
+{% csrf_token %}<input type="hidden" name="step" value="checks">
+<h2 class="sh">Your checklist</h2>
+{% for name, label, note in acks %}<label class="ck"><span>{{ label }}{% if note %}<small>{{ note }}</small>{% endif %}</span><input type="checkbox" name="{{ name }}" required{% if name in ticked %} checked{% endif %}></label>{% endfor %}
+<div class="nav-b"><a class="bk" href="{% url 'web:ship_project' project.pk %}">&larr; Details</a><button class="go needs-acks" type="submit">Continue to review</button></div>
+</form>
+
+{% elif step == "review" %}
+{% if locked %}<p class="nt">This project is {{ project.get_state_display|lower }}, so its details can't change. This is what was sent.</p>{% endif %}
+<section class="rv">
+{% if project.cover %}<img class="rv-cover" src="{{ project.cover.url }}" alt="">{% endif %}
+<dl>
+<dt>Project</dt><dd>{{ project.name }}</dd>
+<dt>Description</dt><dd>{{ project.description|default:"-"|linebreaksbr }}</dd>
+<dt>Repository</dt><dd>{% if project.repo_url %}<a href="{{ project.repo_url }}" rel="noopener" target="_blank">{{ project.repo_url }}</a>{% else %}-{% endif %}</dd>
+<dt>Demo</dt><dd>{% if project.demo_url %}<a href="{{ project.demo_url }}" rel="noopener" target="_blank">{{ project.demo_url }}</a>{% else %}-{% endif %}</dd>
+<dt>Hackatime</dt><dd>{% for l in links %}{{ l.name }}{% if l.hours %} ({{ l.hours|floatformat:1 }} h){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</dd>
+<dt>Time{% if since %} since {{ since|date:"j M Y" }}{% endif %}</dt><dd>{% if total_hours %}{{ total_hours|floatformat:1 }} h{% else %}-{% endif %}</dd>
+<dt>Maker</dt><dd>{{ project.user.display_name|default:"-" }}<small>{{ project.user.email|default:"no email" }} &middot; Slack {{ project.user.slack_id|default:"missing" }}</small></dd>
+</dl>
+</section>
+<h2 class="sh">Checks</h2>
+<ul class="rows">{% for r in rows %}<li class="{% if r.ok %}ok{% else %}bad{% endif %}"><b>{% if r.ok %}&#x2713;{% else %}&#x2715;{% endif %}</b><span>{{ r.label }}<small>{{ r.detail }}</small></span></li>{% endfor %}</ul>
+{% if not locked %}
+<h2 class="sh">You confirmed</h2>
+<ul class="rows">{% for name, label, note in acks %}<li class="ok"><b>&#x2713;</b><span>{{ label }}</span></li>{% endfor %}</ul>
+<form method="post" action="{% url 'web:ship_project' project.pk %}">
+{% csrf_token %}<input type="hidden" name="step" value="submit">
+<div class="nav-b"><a class="bk" href="{% url 'web:ship_project' project.pk %}?step=checks">&larr; Checks</a><button class="go ship" type="submit">Submit for review</button></div>
+</form>
+{% else %}<div class="nav-b"><a class="bk" href="{% url 'web:home' %}">&larr; Back to projects</a></div>{% endif %}
+{% endif %}
+</div></main>
+{% if step == "details" %}<script src="{% static 'web/ship.js' %}" defer></script>{% endif %}
+</body></html>

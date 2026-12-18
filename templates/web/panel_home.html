@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Overview - {{ program.name }} panel</title>
+<link rel="stylesheet" href="{% static 'web/style.css' %}?v=13">
+<link rel="stylesheet" href="{% static 'web/panel.css' %}?v=7">
+</head>
+<body>
+<nav>
+<a href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'web:index' %}{% endif %}">Home</a><a href="{% url 'web:shop' %}">Shop</a><a href="{% url 'web:orders' %}">Orders</a><a href="{% url 'web:docs' %}">Docs</a><a href="{% url 'web:panel' %}" class="on">Panel</a>
+<span class="sp"></span>
+{% include "web/_account.html" %}
+</nav>
+<main class="panel">
+<div class="tabs"><a href="{% url 'web:panel' %}" class="on">Overview</a><a href="{% url 'web:panel_orders' %}">Orders</a><a href="{% url 'web:panel_shop' %}">Shop items</a><a href="{% url 'web:panel_users' %}">Users</a><a href="{% url 'admin:index' %}">Django admin</a></div>
+{% include "web/_messages.html" %}
+<h1>Overview</h1>
+<div class="stats">
+<div class="stat"><b>{{ user_count }}</b><span>users ({{ banned_count }} banned)</span></div>
+<div class="stat"><b>{{ pending_orders }}</b><span>orders waiting to ship</span></div>
+<div class="stat"><b>{{ currency_in_circulation }}</b><span>{{ program.currency_symbol }} in circulation</span></div>
+</div>
+<div class="cols">
+<section class="box"><h2>Projects</h2><ul>{% for label, n in project_states %}<li><span>{{ label }}</span><b>{{ n }}</b></li>{% endfor %}</ul></section>
+<section class="box"><h2>Orders</h2><ul>{% for label, n in order_states %}<li><span>{{ label }}</span><b>{{ n }}</b></li>{% endfor %}</ul></section>
+<section class="box"><h2>Low stock</h2><ul>{% for i in low_stock %}<li><span>{{ i.name }}</span><b>{{ i.stock }}</b></li>{% empty %}<li><span>Nothing running low.</span></li>{% endfor %}</ul></section>
+</div>
+<section class="box"><h2>Recent activity</h2><ul class="events">{% for e in events %}<li><span>{{ e.action }}</span><span>{{ e.actor.display_name|default:"system" }}</span><span>{{ e.created_at|date:"j M, H:i" }}</span></li>{% empty %}<li><span>No activity yet.</span></li>{% endfor %}</ul></section>
+</main>
+</body>
+</html>

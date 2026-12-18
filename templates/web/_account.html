@@ -1,0 +1,10 @@
+{% load static %}{% if user.is_authenticated %}<div class="acct">
+<button class="av" type="button" id="acct-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="acct-menu" title="Account" aria-label="Account menu">{% if user.avatar_url %}<img class="av-img" src="{{ user.avatar_url }}" alt="" referrerpolicy="no-referrer" decoding="async">{% endif %}</button>
+<div class="acct-menu" id="acct-menu" role="menu" hidden>
+<p class="acct-who">{{ user.display_name|default:user.email|default:"Your account" }}</p>
+<a role="menuitem" href="{% url 'web:settings' %}">Settings</a>
+{% if user.is_admin_role %}<a role="menuitem" href="{% url 'web:panel' %}">Admin</a>{% endif %}
+<form method="post" action="{% url 'web:logout' %}">{% csrf_token %}<button role="menuitem" type="submit">Logout</button></form>
+</div>
+</div>
+<script src="{% static 'web/account.js' %}?v=2" defer></script>{% elif request.path == "/" %}<a class="login" href="{% url 'auth:login' %}?next=%2Fhome">Login</a>{% else %}<a class="login" href="{% url 'auth:login' %}?next={{ request.path|urlencode }}">Login</a>{% endif %}
