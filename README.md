@@ -111,9 +111,3 @@ include Vercel's own, so nothing else is needed.
 
 The site has a light / dark / system theme switch (header and account menu),
 remembered per browser.
-
-## Also see
-
-The [`full-site`](https://github.com/s-ajay-2010/ysws/tree/full-site) branch
-holds a complete YSWS site (backend, participant app and organizer setup
-console).
