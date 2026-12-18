@@ -336,6 +336,16 @@ AIRTABLE_BASE_ID = env.str("AIRTABLE_BASE_ID", default=None)
 SLACK_SIGNING_SECRET = env.str("SLACK_SIGNING_SECRET", default=None)
 # Ari, the external review platform - consumed in phase 4.
 ARI_API_BASE = env.str("ARI_API_BASE", default="https://webhooks.ari.hackclub.com")
+# Hack Club NDA service (GET {base}/api/v1/nda_status/<slack id or email>).
+# Needed when ysws.json has reviews.require_nda.
+NDA_API_BASE = env.str("NDA_API_BASE", default=None)
+NDA_TIMEOUT_SECONDS = env.float("NDA_TIMEOUT_SECONDS", default=5.0, minimum=1.0)
+# How long a lookup is reused: signatures don't expire mid-session, but a new
+# signature should count quickly.
+NDA_SIGNED_CACHE_SECONDS = env.int("NDA_SIGNED_CACHE_SECONDS", default=3600, minimum=0)
+NDA_UNSIGNED_CACHE_SECONDS = env.int("NDA_UNSIGNED_CACHE_SECONDS", default=60, minimum=0)
+if YSWS.own_reviews and YSWS.reviews.require_nda and not NDA_API_BASE:
+    env.errors.append("NDA_API_BASE: required because ysws.json has reviews.require_nda")
 ARI_PROGRAM_ID = env.str("ARI_PROGRAM_ID", default=None)
 # Signs our submissions to Ari.
 ARI_SIGNING_SECRET = env.str("ARI_SIGNING_SECRET", default=None)

@@ -28,12 +28,35 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
+    // Signed out or lost the NDA in the meantime: start from the gate again.
+    if (res.status === 401 || (res.status === 403 && body.code === 'nda_required')) window.dispatchEvent(new Event('builder:gate'))
     throw new ApiError(res.status, body)
   }
   return (res.headers.get('content-type')?.includes('json') ? res.json() : res.blob()) as Promise<T>
 }
 
-export type Config = { defaults: Blueprint; github_enabled: boolean; csrf_token: string }
+export type Account = { name: string; email: string; slack_id: string }
+export type NdaState = { required: boolean; signed: boolean | null; sign_url: string; unavailable?: boolean }
+export type Config = {
+  account: Account | null
+  nda: NdaState
+  signin_enabled: boolean
+  dev_login: boolean
+  defaults: Blueprint
+  github_enabled: boolean
+  csrf_token: string
+}
+export type Generation = {
+  id: number
+  kind: 'github' | 'zip'
+  program_name: string
+  slug: string
+  repo_full_name: string
+  repo_url: string
+  files: number
+  created_at: string
+  review_mode: string
+}
 export type Endpoint = { method: string; path: string; what: string }
 export type Validation = { ok: boolean; errors: string[]; ysws: Record<string, unknown>; endpoints: Endpoint[]; slug: string }
 export type GitHubMe = { connected: false } | { connected: true; login: string; avatar_url: string; owners: string[] }
@@ -44,6 +67,12 @@ export async function loadConfig(): Promise<Config> {
   csrf = config.csrf_token
   return config
 }
+
+export const devLogin = () => request('/api/auth/dev-login', { method: 'POST' })
+export const logout = () => request('/api/auth/logout', { method: 'POST' })
+export const listGenerations = () => request<{ generations: Generation[] }>('/api/generations')
+export const getGeneration = (id: number) => request<Generation & { blueprint: Blueprint }>(`/api/generations/${id}`)
+export const deleteGeneration = (id: number) => request(`/api/generations/${id}`, { method: 'DELETE' })
 
 export const validate = (blueprint: Blueprint) => request<Validation>('/api/validate', { method: 'POST', json: { blueprint } })
 export const githubMe = () => request<GitHubMe>('/api/github/me')

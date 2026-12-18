@@ -86,6 +86,35 @@ GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "")
 GITHUB_API = os.environ.get("GITHUB_API", "https://api.github.com").rstrip("/")
 GITHUB_WEB = os.environ.get("GITHUB_WEB", "https://github.com").rstrip("/")
 BUILDER_PUBLIC_URL = os.environ.get("BUILDER_PUBLIC_URL", "").rstrip("/")
+# Sign-in: Hack Club Auth (OpenID Connect). Register the builder as an app with
+# the callback <BUILDER_PUBLIC_URL>/api/auth/callback.
+HACKCLUB_ISSUER = os.environ.get("HACKCLUB_ISSUER", "https://auth.hackclub.com").rstrip("/")
+HACKCLUB_CLIENT_ID = os.environ.get("HACKCLUB_CLIENT_ID", "")
+HACKCLUB_CLIENT_SECRET = os.environ.get("HACKCLUB_CLIENT_SECRET", "")
+HACKCLUB_SCOPES = _list("HACKCLUB_SCOPES") or ["openid", "profile", "email", "name", "slack_id"]
+# Local development only: a "Sign in as a dev organizer" button (needs DEBUG).
+BUILDER_DEV_LOGIN = DEBUG and _bool("BUILDER_DEV_LOGIN", True)
+
+# Organizers must have signed the Hack Club NDA. NDA_API_BASE is the NDA
+# service (GET {base}/api/v1/nda_status/<slack id or email>); generated
+# backends get the same URL for their reviewers' check.
+NDA_API_BASE = os.environ.get("NDA_API_BASE", "").rstrip("/")
+BUILDER_REQUIRE_NDA = _bool("BUILDER_REQUIRE_NDA", True)
+NDA_SIGN_URL = os.environ.get("NDA_SIGN_URL", "")
+
+if not DEBUG:
+    _missing = [
+        name
+        for name, value in (
+            ("HACKCLUB_CLIENT_ID", HACKCLUB_CLIENT_ID),
+            ("HACKCLUB_CLIENT_SECRET", HACKCLUB_CLIENT_SECRET),
+            ("NDA_API_BASE", NDA_API_BASE if BUILDER_REQUIRE_NDA else "set"),
+        )
+        if not value
+    ]
+    if _missing:
+        raise RuntimeError(f"Set {', '.join(_missing)} (see builder/.env.example)")
+
 # Where the browser lands after the GitHub round trip (the React app).
 BUILDER_APP_URL = os.environ.get("BUILDER_APP_URL", "/").rstrip("/") or "/"
 

@@ -120,6 +120,10 @@ def readme(blueprint: dict, ysws: dict) -> str:
             f"- **Reviews:** your own team, in this order: {order}. The first and second",
             "  pass are always two different reviewers. Reviewers work in the built-in",
             "  panel at `/review` or through `/api/v1/review/`.",
+            "- **Reviewer NDA:** reviewers must have signed the current Hack Club NDA"
+            " (checked through `NDA_API_BASE`)."
+            if rv.get("require_nda")
+            else "- **Reviewer NDA:** not required.",
             f"- **Reviewer pay:** {bp['reviewer_pay']['per_review']} {c['symbol']} per review."
             if bp["reviewer_pay"]["enabled"]
             else "- **Reviewer pay:** off.",

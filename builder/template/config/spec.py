@@ -74,9 +74,11 @@ class Reviews:
     # How long a claim holds before anyone may take it (the cap; the panel
     # also releases a claim as soon as its reviewer closes the tab).
     claim_minutes: int = 60
-    # How long the panel keeps a reviewer's unsaved review in their browser
-    # (0 = not at all), so an accidental close doesn't lose it.
+    # How long a reviewer's unsaved review is kept (on the server, so it follows
+    # them to another device; 0 = not at all).
     draft_minutes: int = 24 * 60
+    # Reviewers must have signed the current Hack Club NDA (NDA_API_BASE).
+    require_nda: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +209,7 @@ def parse_spec(data: dict[str, Any]) -> Spec:
             hi=30 * 24 * 60,
             integer=True,
         ),
+        require_nda=_bool(errors, "reviews.require_nda", r.get("require_nda"), False),
     )
 
     p = _section(errors, data, "reviewer_pay")

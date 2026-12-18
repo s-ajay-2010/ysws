@@ -5,9 +5,10 @@
 // Release, or close/reload the tab. Otherwise it expires after the program's
 // claim time (config.claim_minutes).
 //
-// Drafts: what you've typed into a review is kept in this browser for
-// config.draft_minutes, so an accidental close doesn't lose it. Reclaim the
-// review and it comes back.
+// Drafts: what you type into a review is saved on the server (and in this
+// browser, in case the network drops) for config.draft_minutes, so it follows
+// you to another device and survives an accidental close. Reclaim the review
+// and it comes back.
 (() => {
   let csrf = ""; let config = null; let stage = ""; let current = null; let held = null;
   const DRAFT_PREFIX = "ysws-review-draft:";
@@ -29,7 +30,7 @@
 
   // -- drafts -------------------------------------------------------------------
   const draftTtl = () => (config ? config.draft_minutes : 0) * 60_000;
-  function loadDraft(id) {
+  function localDraft(id) {
     try {
       const raw = localStorage.getItem(DRAFT_PREFIX + id);
       if (!raw) return null;
@@ -38,34 +39,60 @@
       return draft;
     } catch { return null; }
   }
-  function saveDraft(id, form) {
-    if (!draftTtl()) return;
+  const formDraft = (form) => {
     const data = new FormData(form);
-    const draft = { at: Date.now(), hours: data.get("hours"), quality: data.get("quality"), notes: data.get("notes") || "" };
-    try { localStorage.setItem(DRAFT_PREFIX + id, JSON.stringify(draft)); } catch { /* storage full or off */ }
+    return { hours: data.get("hours") ?? undefined, quality: data.get("quality") ?? undefined, notes: data.get("notes") || "" };
+  };
+  function keepLocal(id, draft) {
+    try { localStorage.setItem(DRAFT_PREFIX + id, JSON.stringify({ ...draft, at: Date.now() })); } catch { /* storage off */ }
+  }
+  async function pushDraft(id, draft) {
+    if (!draftTtl()) return;
+    keepLocal(id, draft);
+    try { await api(`review/passes/${id}/draft`, { method: "PUT", body: JSON.stringify(draft) }); } catch { /* kept locally */ }
+  }
+  // The newest of the server's copy (other devices) and this browser's.
+  async function fetchDraft(id) {
+    if (!draftTtl()) return null;
+    const local = localDraft(id);
+    let remote = null;
+    try {
+      const body = await api(`review/passes/${id}/draft`);
+      if (body.draft) remote = { ...body.draft, at: Date.parse(body.draft.updated_at) };
+    } catch { /* offline: use the local copy */ }
+    if (remote && (!local || remote.at >= local.at)) return remote;
+    return local;
   }
   const dropDraft = (id) => { try { localStorage.removeItem(DRAFT_PREFIX + id); } catch { /* ignore */ } };
   function sweepDrafts() {
     try {
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(DRAFT_PREFIX)) loadDraft(key.slice(DRAFT_PREFIX.length));
+        if (key.startsWith(DRAFT_PREFIX)) localDraft(key.slice(DRAFT_PREFIX.length));
       }
     } catch { /* ignore */ }
   }
+  const currentForm = () => $("decide");
 
   // -- claims ----------------------------------------------------------------------
   async function releaseHeld() {
     if (!held) return;
     const id = held; held = null;
-    try { await api(`review/passes/${id}/release`, { method: "POST" }); } catch { /* expired or decided */ }
+    const form = currentForm();
+    const draft = form && current && current.id === id && draftTtl() ? formDraft(form) : null;
+    if (draft) keepLocal(id, draft);
+    try { await api(`review/passes/${id}/release`, { method: "POST", body: JSON.stringify(draft ? { draft } : {}) }); } catch { /* expired or decided */ }
   }
   // Closing or reloading the tab gives the review back at once. keepalive lets
   // the request finish after the page is gone.
   window.addEventListener("pagehide", () => {
     if (!held) return;
+    const form = currentForm();
+    const draft = form && draftTtl() ? formDraft(form) : null;
+    if (draft) keepLocal(held, draft);
     fetch(`/api/v1/review/passes/${held}/release`, {
       method: "POST", keepalive: true, credentials: "same-origin",
       headers: { "X-CSRFToken": csrf, "Content-Type": "application/json" },
+      body: JSON.stringify(draft ? { draft } : {}),
     });
     held = null;
   });
@@ -89,7 +116,7 @@
       <li class="item ${current && current.id === p.id ? "on" : ""}" data-id="${p.id}">
         <div><b>${esc(p.project.name)}</b></div>
         <small>${esc(p.stage_label)} · ${hours(p.project.total_seconds)} · ${esc(p.project.maker?.name)}</small>
-        <div>${p.status === "claimed" && !p.claim_expired ? '<span class="pill mine">yours</span>' : ""}${p.flags.length ? `<span class="pill flag">${p.flags.length} flag${p.flags.length > 1 ? "s" : ""}</span>` : ""}${loadDraft(p.id) ? '<span class="pill">draft</span>' : ""}</div>
+        <div>${p.status === "claimed" && !p.claim_expired ? '<span class="pill mine">yours</span>' : ""}${p.flags.length ? `<span class="pill flag">${p.flags.length} flag${p.flags.length > 1 ? "s" : ""}</span>` : ""}${localDraft(p.id) ? '<span class="pill">draft</span>' : ""}</div>
       </li>`).join("");
     list.querySelectorAll(".item").forEach((li) => li.addEventListener("click", () => open(Number(li.dataset.id))));
   }
@@ -97,10 +124,10 @@
   async function open(id) {
     if (held && held !== id) await releaseHeld();
     current = await api(`review/passes/${id}`);
-    render(); loadQueue();
+    render(await fetchDraft(id)); loadQueue();
   }
 
-  function render() {
+  function render(draftFound = null) {
     const p = current; const pr = p.project;
     const mine = p.status === "claimed" && p.reviewer && !p.claim_expired;
     held = mine ? p.id : (held === p.id ? null : held);
@@ -108,7 +135,7 @@
     const isPass = p.stage !== "fraud";
     const earlier = p.history.filter((h) => h.status === "done" || h.status === "skipped" || h.round !== p.round);
     const upcoming = p.history.filter((h) => h.round === p.round && (h.status === "waiting" || h.status === "open" || h.status === "claimed"));
-    const draft = mine ? loadDraft(p.id) : null;
+    const draft = mine ? draftFound : null;
     const logged = ((pr.total_seconds || 0) / 3600).toFixed(1);
     $("detail").innerHTML = `
       <span class="pill">${esc(p.stage_label)}</span><span class="pill">Round ${p.round}</span>
@@ -138,26 +165,33 @@
           <button class="act plain" type="button" id="release">Release</button>
         </div>
         ${config.reviewer_pay.enabled ? `<small class="muted">You earn ${config.reviewer_pay.per_review} per review${config.events.some((e) => Number(e.reviewer_multiplier) !== 1) ? ", event bonus included at payout" : ""}.</small>` : ""}
-      </form>` : `<div class="row" style="margin-top:16px"><button class="act approve" id="claim" ${p.status === "done" ? "disabled" : ""}>Claim this review</button>${loadDraft(p.id) ? '<span class="muted">You have an unsaved draft for this one.</span>' : ""}</div>`}`;
+      </form>` : `<div class="row" style="margin-top:16px"><button class="act approve" id="claim" ${p.status === "done" ? "disabled" : ""}>Claim this review</button>${draftFound ? '<span class="muted">You have an unsaved draft for this one.</span>' : ""}</div>`}`;
 
     const claimBtn = $("claim");
     if (claimBtn) claimBtn.addEventListener("click", async () => {
       try {
         if (held && held !== p.id) await releaseHeld();
-        current = await api(`review/passes/${p.id}/claim`, { method: "POST" }); render(); loadQueue();
+        current = await api(`review/passes/${p.id}/claim`, { method: "POST" });
+        render(await fetchDraft(p.id)); loadQueue();
       } catch (e) { toast(e.message); }
     });
     const rel = $("release");
     if (rel) rel.addEventListener("click", async () => {
       try {
         held = null;
-        current = await api(`review/passes/${p.id}/release`, { method: "POST" }); render(); loadQueue();
+        const draft = draftTtl() ? formDraft($("decide")) : null;
+        if (draft) keepLocal(p.id, draft);
+        current = await api(`review/passes/${p.id}/release`, { method: "POST", body: JSON.stringify(draft ? { draft } : {}) });
+        render(draft ? { ...draft, at: Date.now() } : null); loadQueue();
       } catch (e) { toast(e.message); }
     });
     const form = $("decide");
     if (!form) return;
     let saveTimer = null;
-    form.addEventListener("input", () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveDraft(p.id, form), 400); });
+    form.addEventListener("input", () => {
+      keepLocal(p.id, formDraft(form));
+      clearTimeout(saveTimer); saveTimer = setTimeout(() => pushDraft(p.id, formDraft(form)), 800);
+    });
     form.querySelectorAll("button[data-d]").forEach((b) => b.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const data = new FormData(form);
@@ -170,7 +204,7 @@
         toast("Decision saved.");
         current = null; $("detail").innerHTML = '<p class="muted">Pick a ship from the queue.</p>';
         loadQueue();
-      } catch (e) { saveDraft(p.id, form); toast(e.message); }
+      } catch (e) { pushDraft(p.id, formDraft(form)); toast(e.message); }
     }));
   }
 
@@ -180,6 +214,6 @@
       config = await api("review/config");
       sweepDrafts();
       stages(); loadQueue();
-    } catch (e) { $("queue").innerHTML = `<li class="muted">${esc(e.message)}</li>`; }
+    } catch (e) { $("queue").innerHTML = `<li class="muted">${esc(e.message)}</li>`; $("detail").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   })();
 })();

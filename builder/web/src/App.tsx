@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, createRepo, downloadZip, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
+import { AccountMenu, HistoryPage, NdaScreen, SignInScreen } from './account'
+import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
 import { clearDraft, loadDraft, saveDraft, slugify, STAGE_LABELS, type Blueprint } from './blueprint'
 import { STEPS, type Update } from './steps'
 import { Button, Card, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
@@ -218,22 +219,39 @@ export default function App() {
   const [failed, setFailed] = useState(false)
   const [bp, setBp] = useState<Blueprint | null>(null)
   const [step, setStep] = useState(0)
+  const [view, setView] = useState<'build' | 'history'>('build')
   const top = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     loadConfig()
       .then((c) => {
         setConfig(c)
-        setBp(loadDraft(c.defaults))
+        setBp((prev) => prev ?? loadDraft(c.defaults))
+        const params = new URLSearchParams(window.location.search)
         // Back from GitHub: open the last step.
-        const github = new URLSearchParams(window.location.search).get('github')
-        if (github) {
-          setStep(CREATE)
-          window.history.replaceState(null, '', window.location.pathname)
-        }
+        if (params.get('github')) setStep(CREATE)
+        if (params.get('github') || params.get('signin')) window.history.replaceState(null, '', window.location.pathname)
       })
       .catch(() => setFailed(true))
   }, [])
+  useEffect(reload, [reload])
+  useEffect(() => {
+    window.addEventListener('builder:gate', reload)
+    return () => window.removeEventListener('builder:gate', reload)
+  }, [reload])
+
+  const openGeneration = async (id: number) => {
+    if (!config) return
+    const g = await getGeneration(id)
+    const base = structuredClone(config.defaults) as Record<string, unknown>
+    for (const [key, value] of Object.entries(g.blueprint)) {
+      const into = base[key]
+      base[key] = into && typeof into === 'object' && !Array.isArray(into) && value && typeof value === 'object' && !Array.isArray(value) ? { ...into, ...value } : value
+    }
+    setBp(base as Blueprint)
+    setView('build')
+    go(0)
+  }
 
   useEffect(() => {
     if (bp) saveDraft(bp)
@@ -248,7 +266,8 @@ export default function App() {
     })
   }, [])
 
-  const { result, pending } = useValidation(bp)
+  const gated = !config?.account || (config.nda.required && config.nda.signed !== true)
+  const { result, pending } = useValidation(gated ? null : bp)
   const go = (n: number) => {
     setStep(n)
     top.current?.scrollIntoView({ behavior: 'smooth' })
@@ -257,17 +276,27 @@ export default function App() {
 
   if (failed) return <div className="grid min-h-screen place-items-center text-stone-500">The builder’s server isn’t answering. Try again in a moment.</div>
   if (!config || !bp) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>
+  if (!config.account) return <SignInScreen config={config} onSignedIn={reload} />
+  if (config.nda.required && config.nda.signed !== true) return <NdaScreen config={config} onRetry={reload} />
 
   return (
     <div className="min-h-screen" ref={top}>
       <header className="border-b border-stone-200/70 bg-white/70 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
-          <span className="text-lg font-bold tracking-tight">YSWS Builder</span>
-          <span className="hidden text-sm text-stone-500 sm:inline">· a You Ship, We Ship backend, made to order</span>
+          <span className="text-lg font-bold tracking-tight whitespace-nowrap">YSWS Builder</span>
+          <span className="hidden text-sm text-stone-500 xl:inline">· a You Ship, We Ship backend, made to order</span>
+          <nav className="ml-auto flex items-center gap-1">
+            <button type="button" onClick={() => setView('build')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'build' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}`}>
+              Build
+            </button>
+            <button type="button" onClick={() => setView('history')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'history' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}`}>
+              My backends
+            </button>
+          </nav>
           <button
             type="button"
-            className="ml-auto text-sm text-stone-500 hover:text-stone-900"
+            className="text-sm whitespace-nowrap text-stone-500 hover:text-stone-900"
             onClick={() => {
               if (window.confirm('Start over? Your choices here will be cleared.')) {
                 clearDraft()
@@ -278,9 +307,15 @@ export default function App() {
           >
             Start over
           </button>
+          <AccountMenu account={config.account} onSignedOut={reload} />
         </div>
       </header>
 
+      {view === 'history' ? (
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+          <HistoryPage onOpen={openGeneration} />
+        </div>
+      ) : (
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[12rem_1fr_20rem]">
         <nav className="space-y-1 lg:sticky lg:top-8 lg:self-start" aria-label="Steps">
           {[...STEPS.map((s) => ({ label: s.label, Icon: s.icon })), { label: 'Create', Icon: Github }].map(({ label, Icon }, i) => (
@@ -316,6 +351,7 @@ export default function App() {
           <Preview bp={bp} validation={result} pending={pending} />
         </aside>
       </div>
+      )}
     </div>
   )
 }

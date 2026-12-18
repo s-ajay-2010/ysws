@@ -31,7 +31,7 @@ from apps.audit.services import REVIEW_DECIDED, record_audit
 from apps.ledger import services as ledger
 from apps.ledger.payouts import clamp_quality
 from apps.projects.models import Project, ProjectState
-from apps.reviewing.models import Decision, PassStatus, ReviewPass, Stage
+from apps.reviewing.models import Decision, PassStatus, ReviewDraft, ReviewPass, Stage
 from apps.reviews.models import Review, ReviewStatus
 
 PASS_STAGES = (Stage.FIRST_PASS, Stage.SECOND_PASS)
@@ -224,6 +224,7 @@ def decide(pass_id: int, reviewer, data: dict, *, request=None) -> ReviewPass:
         review_pass.quality = quality
         review_pass.decided_at = now
         review_pass.save()
+        ReviewDraft.objects.filter(review_pass=review_pass).delete()
         ledger.pay_reviewer(
             reviewer=reviewer,
             review_pass_id=review_pass.pk,
@@ -314,3 +315,51 @@ def _finish(
         target=project,
         metadata={"pipeline": "own", "status": str(status), "round": review.version},
     )
+
+
+# -- drafts -------------------------------------------------------------------------
+
+DRAFT_FIELDS = {"hours": 20, "quality": 20, "notes": 5000}
+
+
+def draft_ttl() -> dt.timedelta | None:
+    minutes = settings.YSWS.reviews.draft_minutes
+    return dt.timedelta(minutes=minutes) if minutes else None
+
+
+def get_draft(pass_id: int, reviewer) -> ReviewDraft | None:
+    ttl = draft_ttl()
+    draft = ReviewDraft.objects.filter(review_pass_id=pass_id, reviewer=reviewer).first()
+    if draft is None or ttl is None:
+        return None
+    if timezone.now() - draft.updated_at > ttl:
+        draft.delete()
+        return None
+    return draft
+
+
+def save_draft(pass_id: int, reviewer, data: dict) -> ReviewDraft:
+    if draft_ttl() is None:
+        raise PipelineError("drafts_off", "This program doesn't keep drafts.", 404)
+    review_pass = ReviewPass.objects.filter(pk=pass_id).first()
+    if review_pass is None:
+        raise PipelineError("not_found", "That review doesn't exist.", 404)
+    if review_pass.status != PassStatus.CLAIMED or review_pass.reviewer_id != reviewer.pk:
+        raise PipelineError("not_yours", "Claim this review to keep a draft of it.")
+    if not isinstance(data, dict):
+        raise PipelineError("invalid", "A draft is an object.", 400)
+    clean = {}
+    for key, limit in DRAFT_FIELDS.items():
+        value = data.get(key)
+        if value is None:
+            continue
+        text = str(value)
+        if len(text) > limit:
+            raise PipelineError("invalid", f"{key} is too long.", 400, key)
+        clean[key] = text
+    draft, _ = ReviewDraft.objects.update_or_create(
+        review_pass=review_pass,
+        reviewer=reviewer,
+        defaults={"data": clean, "updated_at": timezone.now()},
+    )
+    return draft

@@ -1,6 +1,11 @@
 """The builder's JSON API and the page shell.
 
-* ``GET  /api/config`` - defaults, whether GitHub is set up, a CSRF token
+Everything but ``/api/config`` and the sign-in routes needs a Hack Club Auth
+account, and (``BUILDER_REQUIRE_NDA``) a signed Hack Club NDA.
+
+* ``GET  /api/config`` - who's signed in, NDA state, defaults, a CSRF token
+* ``GET  /api/auth/login`` / ``callback``, ``POST /api/auth/logout``
+* ``GET  /api/generations`` - backends you made; ``GET/DELETE .../<id>``
 * ``POST /api/validate`` - ``{blueprint}`` -> errors, ``ysws.json``, endpoints
 * ``POST /api/download`` - ``{blueprint}`` -> the backend as a zip
 * ``GET  /api/github/login`` and ``/api/github/callback`` - connect GitHub
@@ -14,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
+from functools import wraps
 
 from django.conf import settings
 from django.core.cache import cache
@@ -25,10 +31,12 @@ from django.http import (
     JsonResponse,
 )
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from forge import github
-from forge.blueprint import DEFAULT_BLUEPRINT, REPO_NAME_RE, summary, to_ysws
+from forge import github, hca, nda
+from forge.blueprint import REPO_NAME_RE, merged, summary, to_ysws
+from forge.models import Account, Generation
 from forge.render import as_zip, render
 
 logger = logging.getLogger(__name__)
@@ -60,18 +68,212 @@ def _checked(request):
     return data, data["blueprint"], ysws, None
 
 
+# -- accounts -------------------------------------------------------------------------
+
+SESSION_ACCOUNT = "account_id"
+
+
+def current_account(request) -> Account | None:
+    account_id = request.session.get(SESSION_ACCOUNT)
+    if not account_id:
+        return None
+    return Account.objects.filter(pk=account_id).first()
+
+
+def _nda_state(account: Account | None) -> dict:
+    state = {"required": nda.required(), "signed": None, "sign_url": settings.NDA_SIGN_URL}
+    if account is None or not state["required"]:
+        return state
+    try:
+        state["signed"] = nda.has_signed(account)
+    except nda.NdaUnavailable:
+        state["signed"] = None
+        state["unavailable"] = True
+    return state
+
+
+def account_required(view):
+    """Signed in with Hack Club Auth, and a signed NDA when the builder asks for one."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        account = current_account(request)
+        if account is None:
+            return _error("Sign in with Hack Club first.", 401, "signin_required")
+        if nda.required():
+            try:
+                signed = nda.has_signed(account)
+            except nda.NdaUnavailable:
+                return _error(
+                    "The NDA check isn't answering right now. Try again in a minute.",
+                    503,
+                    "nda_unavailable",
+                )
+            if not signed:
+                return _error(
+                    "Sign the current Hack Club NDA to use the builder.", 403, "nda_required"
+                )
+        request.account = account
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+def _account_json(account: Account | None) -> dict | None:
+    if account is None:
+        return None
+    return {"name": account.name, "email": account.email, "slack_id": account.slack_id}
+
+
 @require_GET
 def config_view(request):
+    account = current_account(request)
+    defaults = merged({})
+    defaults["reviews"]["nda_api_base"] = settings.NDA_API_BASE
     return JsonResponse(
         {
-            "defaults": DEFAULT_BLUEPRINT,
+            "account": _account_json(account),
+            "nda": _nda_state(account),
+            "signin_enabled": hca.enabled(),
+            "dev_login": settings.BUILDER_DEV_LOGIN,
+            "defaults": defaults,
             "github_enabled": github.enabled(),
             "csrf_token": get_token(request),
         }
     )
 
 
+def _auth_callback_uri(request) -> str:
+    base = settings.BUILDER_PUBLIC_URL or request.build_absolute_uri("/").rstrip("/")
+    return f"{base}/api/auth/callback"
+
+
+def _sign_in(request, account: Account) -> None:
+    request.session.cycle_key()
+    request.session[SESSION_ACCOUNT] = account.pk
+    Account.objects.filter(pk=account.pk).update(last_login_at=timezone.now())
+
+
+@require_GET
+def auth_login(request):
+    if not hca.enabled():
+        return _error("Hack Club sign-in isn't set up on this builder.", 503, "signin_disabled")
+    verifier, challenge = hca.pkce_pair()
+    state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+    request.session["hca"] = {"state": state, "nonce": nonce, "verifier": verifier}
+    try:
+        url = hca.authorize_url(
+            redirect_uri=_auth_callback_uri(request), state=state, nonce=nonce, challenge=challenge
+        )
+    except hca.AuthError as exc:
+        return _error(exc.message, 503, exc.code)
+    return HttpResponseRedirect(url)
+
+
+@require_GET
+def auth_callback(request):
+    pending = request.session.pop("hca", None) or {}
+    state = request.GET.get("state", "")
+    if not pending or not secrets.compare_digest(pending.get("state", ""), state):
+        return HttpResponseBadRequest("This sign-in link expired. Start again.")
+    if request.GET.get("error") or not request.GET.get("code"):
+        return HttpResponseRedirect(f"{settings.BUILDER_APP_URL}?signin=cancelled")
+    try:
+        claims = hca.complete(
+            code=request.GET["code"],
+            verifier=pending["verifier"],
+            nonce=pending["nonce"],
+            redirect_uri=_auth_callback_uri(request),
+        )
+    except hca.AuthError as exc:
+        logger.warning("builder sign-in failed: %s", exc.code)
+        return HttpResponseRedirect(f"{settings.BUILDER_APP_URL}?signin=failed")
+    account, _ = Account.objects.update_or_create(
+        hca_sub=str(claims["sub"]),
+        defaults={
+            "email": hca.claim(claims, "email").lower(),
+            "name": hca.claim(claims, "name", "preferred_username"),
+            "slack_id": hca.claim(claims, "slack_id"),
+            "verification_status": hca.claim(claims, "verification_status")[:32],
+        },
+    )
+    _sign_in(request, account)
+    return HttpResponseRedirect(f"{settings.BUILDER_APP_URL}?signin=ok")
+
+
 @require_POST
+def auth_dev_login(request):
+    """Local development only (DEBUG + BUILDER_DEV_LOGIN): a stand-in organizer."""
+    if not settings.BUILDER_DEV_LOGIN:
+        return _error("Not available.", 404, "not_found")
+    account, _ = Account.objects.get_or_create(
+        hca_sub="dev-organizer",
+        defaults={"name": "Dev Organizer", "email": "dev-organizer@example.test"},
+    )
+    _sign_in(request, account)
+    return JsonResponse({"account": _account_json(account)})
+
+
+@require_POST
+def auth_logout(request):
+    request.session.flush()
+    return JsonResponse({"account": None})
+
+
+def _record(request, *, kind, blueprint, ysws, files, repo=None) -> Generation:
+    bp = merged(blueprint)
+    return Generation.objects.create(
+        account=request.account,
+        kind=kind,
+        program_name=(bp["program"]["name"] or "YSWS")[:120],
+        slug=summary(blueprint)["slug"],
+        repo_full_name=(repo or {}).get("full_name") or "",
+        repo_url=(repo or {}).get("html_url") or "",
+        files=files,
+        blueprint=blueprint,
+        ysws=ysws,
+    )
+
+
+def _generation_json(g: Generation, *, full: bool = False) -> dict:
+    data = {
+        "id": g.pk,
+        "kind": g.kind,
+        "program_name": g.program_name,
+        "slug": g.slug,
+        "repo_full_name": g.repo_full_name,
+        "repo_url": g.repo_url,
+        "files": g.files,
+        "created_at": g.created_at.isoformat(),
+        "review_mode": (g.ysws.get("reviews") or {}).get("mode", ""),
+    }
+    if full:
+        data["blueprint"] = g.blueprint
+    return data
+
+
+@require_GET
+@account_required
+def generations_view(request):
+    items = request.account.generations.all()[:200]
+    return JsonResponse({"generations": [_generation_json(g) for g in items]})
+
+
+@account_required
+def generation_view(request, pk: int):
+    g = request.account.generations.filter(pk=pk).first()
+    if g is None:
+        return _error("Not found.", 404, "not_found")
+    if request.method == "DELETE":
+        g.delete()
+        return JsonResponse({"deleted": True})
+    if request.method != "GET":
+        return _error("Method not allowed.", 405, "method")
+    return JsonResponse(_generation_json(g, full=True))
+
+
+@require_POST
+@account_required
 def validate_view(request):
     data = _body(request)
     if data is None or not isinstance(data.get("blueprint"), dict):
@@ -83,14 +285,15 @@ def validate_view(request):
 
 
 @require_POST
+@account_required
 def download_view(request):
     _, blueprint, ysws, error = _checked(request)
     if error:
         return error
     slug = summary(blueprint)["slug"]
-    response = HttpResponse(
-        as_zip(render(blueprint, ysws), f"{slug}-backend"), content_type="application/zip"
-    )
+    files = render(blueprint, ysws)
+    _record(request, kind=Generation.Kind.ZIP, blueprint=blueprint, ysws=ysws, files=len(files))
+    response = HttpResponse(as_zip(files, f"{slug}-backend"), content_type="application/zip")
     response["Content-Disposition"] = f'attachment; filename="{slug}-backend.zip"'
     return response
 
@@ -104,6 +307,7 @@ def _callback_uri(request) -> str:
 
 
 @require_GET
+@account_required
 def github_login(request):
     if not github.enabled():
         return _error("GitHub isn't set up on this builder.", 503, "github_disabled")
@@ -113,6 +317,7 @@ def github_login(request):
 
 
 @require_GET
+@account_required
 def github_callback(request):
     expected = request.session.pop(github.SESSION_STATE, "")
     state = request.GET.get("state", "")
@@ -131,6 +336,7 @@ def github_callback(request):
 
 
 @require_GET
+@account_required
 def github_me(request):
     token = github.load_token(request.session)
     if not token:
@@ -155,12 +361,14 @@ def github_me(request):
 
 
 @require_POST
+@account_required
 def github_logout(request):
     request.session.pop(github.SESSION_TOKEN, None)
     return JsonResponse({"connected": False})
 
 
 @require_POST
+@account_required
 def github_create(request):
     token = github.load_token(request.session)
     if not token:
@@ -202,6 +410,14 @@ def github_create(request):
         return _error(exc.message, exc.status, exc.code)
     finally:
         cache.delete(lock)
+    _record(
+        request,
+        kind=Generation.Kind.GITHUB,
+        blueprint=blueprint,
+        ysws=ysws,
+        files=len(files),
+        repo=created,
+    )
     return JsonResponse(
         {
             "url": created.get("html_url"),

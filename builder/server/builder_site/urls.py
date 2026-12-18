@@ -4,6 +4,12 @@ from forge import views
 
 urlpatterns = [
     path("api/config", views.config_view),
+    path("api/auth/login", views.auth_login),
+    path("api/auth/callback", views.auth_callback),
+    path("api/auth/dev-login", views.auth_dev_login),
+    path("api/auth/logout", views.auth_logout),
+    path("api/generations", views.generations_view),
+    path("api/generations/<int:pk>", views.generation_view),
     path("api/validate", views.validate_view),
     path("api/download", views.download_view),
     path("api/github/login", views.github_login),

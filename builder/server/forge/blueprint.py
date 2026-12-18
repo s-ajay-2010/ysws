@@ -14,6 +14,7 @@ import re
 import sys
 from functools import cache
 from typing import Any
+from urllib.parse import urlsplit
 
 from django.conf import settings
 
@@ -43,6 +44,10 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
         "stages": ["fraud", "first_pass", "second_pass"],
         "claim_minutes": 60,
         "draft_minutes": 24 * 60,
+        # Reviewers must have signed the Hack Club NDA, checked through this
+        # NDA service (empty = the builder's own NDA_API_BASE).
+        "require_nda": True,
+        "nda_api_base": "",
     },
     "reviewer_pay": {"enabled": False, "per_review": 2},
     "multipliers": {
@@ -174,10 +179,29 @@ def to_ysws(blueprint: dict) -> tuple[dict, list[str]]:
     if errors:
         return {}, errors
 
+    env_block = _env(bp)
+    reviews = dict(bp["reviews"])
+    nda_base = str(reviews.pop("nda_api_base", "") or settings.NDA_API_BASE or "").rstrip("/")
+    if reviews["mode"] == "own" and reviews.get("require_nda"):
+        parts = urlsplit(nda_base)
+        local = parts.hostname in ("localhost", "127.0.0.1")
+        if (
+            not parts.netloc
+            or parts.scheme not in ("https", "http")
+            or (parts.scheme == "http" and not local)
+        ):
+            errors.append(
+                "reviews.nda_api_base: give the NDA service's https URL "
+                "(or turn off the reviewer NDA check)"
+            )
+        else:
+            env_block["NDA_API_BASE"] = nda_base
+    if errors:
+        return {}, errors
     ysws = {
         "version": 1,
-        "env": _env(bp),
-        "reviews": bp["reviews"],
+        "env": env_block,
+        "reviews": reviews,
         "reviewer_pay": bp["reviewer_pay"],
         "multipliers": bp["multipliers"],
         "events": bp["events"],

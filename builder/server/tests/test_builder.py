@@ -8,7 +8,6 @@ import zipfile
 
 import httpx
 import pytest
-from django.test import Client
 
 from forge import github
 from forge.blueprint import to_ysws
@@ -52,11 +51,6 @@ def _post(client, url, body):
     return client.post(
         url, data=json.dumps(body), content_type="application/json", HTTP_X_CSRFTOKEN=token
     )
-
-
-@pytest.fixture
-def client():
-    return Client(enforce_csrf_checks=True)
 
 
 # -- blueprint --------------------------------------------------------------------------
@@ -105,10 +99,8 @@ def test_validate_endpoint_returns_the_preview(client):
     assert data["slug"] == "pixel-forge"
 
 
-def test_writes_need_the_csrf_token():
-    response = Client(enforce_csrf_checks=True).post(
-        "/api/validate", data="{}", content_type="application/json"
-    )
+def test_writes_need_the_csrf_token(client):
+    response = client.post("/api/validate", data="{}", content_type="application/json")
     assert response.status_code == 403
 
 
@@ -292,7 +284,7 @@ def test_create_needs_github_and_a_valid_name(client, gh, respx_mock):
     assert bad.status_code == 400
 
 
-def test_github_login_is_off_without_credentials(client, settings):
+def test_github_login_is_off_without_credentials(client, settings):  # noqa: F811
     settings.GITHUB_CLIENT_ID = ""
     assert client.get("/api/github/login").status_code == 503
     assert client.get("/api/config").json()["github_enabled"] is False

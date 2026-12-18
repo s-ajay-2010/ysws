@@ -18,16 +18,45 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import APIException
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsReviewer
 from apps.ledger.payouts import active_events
-from apps.reviewing import services
+from apps.reviewing import nda, services
 from apps.reviewing.models import ReviewPass, Stage
 from apps.reviewing.serializers import ReviewPassDetailSerializer, ReviewPassSerializer
 
-REVIEWER = [IsAuthenticated, IsReviewer]
+NDA_REQUIRED = (
+    "Sign the current Hack Club NDA before reviewing. Once it's signed, reload this page."
+)
+
+
+class NdaServiceDown(APIException):
+    status_code = 503
+    default_detail = "The NDA check isn't answering right now, so reviewing is paused."
+    default_code = "nda_unavailable"
+
+
+class SignedNda(BasePermission):
+    """Reviewers must have signed the Hack Club NDA (``reviews.require_nda``)."""
+
+    message = NDA_REQUIRED
+    code = "nda_required"
+
+    def has_permission(self, request, view) -> bool:
+        if not settings.YSWS.reviews.require_nda:
+            return True
+        try:
+            return nda.has_signed(request.user)
+        except nda.NdaUnavailable:
+            raise NdaServiceDown(
+                {"detail": NdaServiceDown.default_detail, "code": "nda_unavailable"}
+            ) from None
+
+
+REVIEWER = [IsAuthenticated, IsReviewer, SignedNda]
 
 
 def _own_only() -> None:
@@ -50,6 +79,7 @@ def config_view(request):
     q = spec.multipliers.quality
     return Response(
         {
+            "require_nda": spec.reviews.require_nda,
             "stages": [{"key": s, "label": Stage(s).label} for s in spec.reviews.stages],
             "claim_minutes": spec.reviews.claim_minutes,
             "draft_minutes": spec.reviews.draft_minutes,
@@ -115,7 +145,36 @@ def claim_view(request, pk: int):
 @api_view(["POST"])
 @permission_classes(REVIEWER)
 def release_view(request, pk: int):
+    """Hand a review back. ``{"draft": {...}}`` keeps your unsaved review first
+    (the panel sends it when its tab closes)."""
+    data = request.data if isinstance(request.data, dict) else {}
+    draft = data.get("draft")
+    if isinstance(draft, dict) and services.draft_ttl() is not None:
+        try:
+            services.save_draft(pk, request.user, draft)
+        except services.PipelineError:
+            pass  # not held any more: the release below says so
     return _act(request, pk, lambda: services.release(pk, request.user))
+
+
+@api_view(["GET", "PUT", "DELETE"])
+@permission_classes(REVIEWER)
+def draft_view(request, pk: int):
+    """Your unsaved review of a pass: ``{hours, quality, notes}``, or ``null``."""
+    _own_only()
+    if request.method == "GET":
+        draft = services.get_draft(pk, request.user)
+    elif request.method == "DELETE":
+        services.ReviewDraft.objects.filter(review_pass_id=pk, reviewer=request.user).delete()
+        draft = None
+    else:
+        try:
+            draft = services.save_draft(pk, request.user, request.data)
+        except services.PipelineError as exc:
+            return _error(exc)
+    if draft is None:
+        return Response({"draft": None})
+    return Response({"draft": {**draft.data, "updated_at": draft.updated_at}})
 
 
 @api_view(["POST"])
@@ -127,7 +186,7 @@ def decide_view(request, pk: int):
 
 def panel_view(request):
     """The built-in reviewer panel (a page on top of the API above)."""
-    from django.http import HttpResponseForbidden, HttpResponseRedirect
+    from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect
     from django.shortcuts import render
     from django.utils.http import urlencode
 
@@ -137,4 +196,13 @@ def panel_view(request):
         return HttpResponseRedirect("/api/v1/auth/login?" + urlencode({"next": "/review"}))
     if not (user.can_access and user.can_review):
         return HttpResponseForbidden("Only reviewers can open the review panel.")
+    if settings.YSWS.reviews.require_nda:
+        try:
+            signed = nda.has_signed(user)
+        except nda.NdaUnavailable:
+            return HttpResponse(
+                NdaServiceDown.default_detail, status=503, content_type="text/plain"
+            )
+        if not signed:
+            return HttpResponseForbidden(NDA_REQUIRED)
     return render(request, "reviewing/panel.html")

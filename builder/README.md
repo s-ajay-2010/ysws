@@ -18,6 +18,12 @@ the frontend.
 | Extras | Verified accounts only, open sign-ups, shop, Slack, Airtable |
 | Create | Connect GitHub, pick the owner (them or an org) and repo name, create; or download a zip |
 
+Organizers sign in with Hack Club Auth (one builder account per person) and
+must have signed the current Hack Club NDA (checked through the Hack Club NDA
+service; the check fails closed). **My backends** lists everything they've
+generated, with the GitHub repository or zip, and reopens any of them in the
+builder to change and generate again.
+
 A live summary shows the backend as it takes shape: its payouts, its review
 order, every endpoint it will have and its `ysws.json`. Choices are checked
 with the generated backend's own validators, so what the builder accepts boots.
@@ -30,7 +36,7 @@ deploy steps, a `.env.example`, CI and the full test suite. On top of the full
 site's backend it has:
 
 - **Own review pipeline** (`apps/reviewing`): one pass per stage in the chosen
-  order; claims released when the reviewer closes the tab and capped by the claim time; unsaved reviews kept in the browser for the chosen time; nobody reviews their own project; the 1st and 2nd
+  order; claims released when the reviewer closes the tab and capped by the claim time; unsaved reviews saved on the server for the chosen time (so they follow a reviewer to another device); optionally only reviewers who signed the Hack Club NDA; nobody reviews their own project; the 1st and 2nd
   pass by different people; "changes" or "reject" ends the round; approving
   the last pass pays the ship with the hours and quality score of the latest
   approving pass. API at `/api/v1/review/` and a built-in reviewer panel at
@@ -65,8 +71,9 @@ make run        # API on :8100
 make web-dev    # site on :5174, proxying /api to :8100
 ```
 
-Open http://localhost:5174. Without GitHub credentials the last step offers
-the zip only. To create repositories, register a GitHub OAuth app with the
+Open http://localhost:5174. Locally (DEBUG) there's a "Sign in as a dev
+organizer" button; without `NDA_API_BASE` the organizer NDA check is skipped.
+Without GitHub credentials the last step offers the zip only. To create repositories, register a GitHub OAuth app with the
 callback `http://localhost:5174/api/github/callback` and set
 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and
 `BUILDER_PUBLIC_URL=http://localhost:5174` before `make run`.

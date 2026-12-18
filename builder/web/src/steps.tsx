@@ -313,10 +313,30 @@ export function ReviewsStep({ bp, update }: Props) {
               <Field label="A claim lasts at most" hint="Closing the review tab hands it back at once; this caps it otherwise (at least 5 minutes).">
                 <DurationInput minutes={bp.reviews.claim_minutes} min={5} onChange={(v) => update((d) => void (d.reviews.claim_minutes = v))} />
               </Field>
-              <Field label="Keep unsaved reviews for" hint="In the reviewer’s browser, so an accidental close doesn’t lose their notes. 0 turns it off.">
+              <Field label="Keep unsaved reviews for" hint="Saved on the server, so they follow the reviewer to another device and survive an accidental close. 0 turns it off.">
                 <DurationInput minutes={bp.reviews.draft_minutes} onChange={(v) => update((d) => void (d.reviews.draft_minutes = v))} />
               </Field>
             </div>
+          </Card>
+
+          <Card className="mb-6">
+            <div className="flex items-start gap-4">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">Reviewers must have signed the Hack Club NDA</h3>
+                <p className="text-sm text-stone-500">
+                  Checked with the Hack Club NDA service before a reviewer can see the queue or claim a ship. If the
+                  service is down, reviewing pauses rather than letting anyone in.
+                </p>
+              </div>
+              <Toggle checked={bp.reviews.require_nda} label="Reviewer NDA" onChange={(v) => update((d) => void (d.reviews.require_nda = v))} />
+            </div>
+            {bp.reviews.require_nda && (
+              <div className="mt-4">
+                <Field label="NDA service URL" hint="Its /api/v1/nda_status endpoint is used. Empty: this builder’s default.">
+                  <Text value={bp.reviews.nda_api_base} placeholder="https://…" onChange={(v) => update((d) => void (d.reviews.nda_api_base = v))} />
+                </Field>
+              </div>
+            )}
           </Card>
 
           {hasFraud && (

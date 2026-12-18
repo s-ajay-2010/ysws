@@ -25,7 +25,7 @@ export type Blueprint = {
     hackatime_start_date: string | null
   }
   signin: { allow_signups: boolean; require_verification: boolean }
-  reviews: { mode: 'own' | 'ari'; stages: Stage[]; claim_minutes: number; draft_minutes: number }
+  reviews: { mode: 'own' | 'ari'; stages: Stage[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string }
   reviewer_pay: { enabled: boolean; per_review: number }
   multipliers: {
     quality: { enabled: boolean; min: number; max: number; default: number }

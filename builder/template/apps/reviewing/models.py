@@ -70,3 +70,26 @@ class ReviewPass(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_stage_display()} of project {self.project_id} (round {self.round})"
+
+
+class ReviewDraft(models.Model):
+    """A reviewer's unsaved decision on a pass, kept on the server so it follows
+    them to another device. Gone once they decide, or after
+    ``reviews.draft_minutes``."""
+
+    review_pass = models.ForeignKey(ReviewPass, on_delete=models.CASCADE, related_name="drafts")
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="review_drafts"
+    )
+    data = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["review_pass", "reviewer"], name="review_draft_one_per_reviewer"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"draft of pass {self.review_pass_id} by {self.reviewer_id}"

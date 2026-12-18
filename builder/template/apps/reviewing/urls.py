@@ -13,4 +13,5 @@ urlpatterns = [
     path("review/passes/<int:pk>/claim", views.claim_view, name="claim"),
     path("review/passes/<int:pk>/release", views.release_view, name="release"),
     path("review/passes/<int:pk>/decide", views.decide_view, name="decide"),
+    path("review/passes/<int:pk>/draft", views.draft_view, name="draft"),
 ]
