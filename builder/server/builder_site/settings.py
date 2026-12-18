@@ -29,6 +29,12 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = _list("ALLOWED_HOSTS") or (["localhost", "127.0.0.1"] if DEBUG else [])
 CSRF_TRUSTED_ORIGINS = _list("CSRF_TRUSTED_ORIGINS")
+# On Vercel, trust the deployment's own hosts without listing them by hand.
+for _name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _host = os.environ.get(_name, "").strip()
+    if _host and _host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_host)
+        CSRF_TRUSTED_ORIGINS.append(f"https://{_host}")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -50,12 +56,48 @@ ROOT_URLCONF = "builder_site.urls"
 WSGI_APPLICATION = "builder_site.wsgi.application"
 TEMPLATES: list = []
 
+
+def _postgres(url: str) -> dict:
+    """Postgres from a URL, ready for a pooler such as Supabase's Supavisor.
+
+    Serverless functions connect through the transaction-mode pooler (port
+    6543): no persistent connections, no server-side cursors and no
+    server-side prepared statements (psycopg would prepare repeated queries).
+    Only known connection options are kept: integrations append extras (e.g.
+    ``supa=base-pooler.x``) that psycopg would reject.
+    """
+    import dj_database_url
+
+    clean = url
+    if "?" in url:
+        from urllib.parse import parse_qsl, urlencode
+
+        base, query = url.split("?", 1)
+        keep = {"sslmode", "sslrootcert", "connect_timeout", "options"}
+        clean = base + (
+            "?" + q if (q := urlencode([(k, v) for k, v in parse_qsl(query) if k in keep])) else ""
+        )
+    config = dj_database_url.parse(clean, conn_max_age=0, conn_health_checks=False)
+    config["ENGINE"] = "django.db.backends.postgresql"
+    config["DISABLE_SERVER_SIDE_CURSORS"] = True
+    config.setdefault("OPTIONS", {})
+    config["OPTIONS"]["prepare_threshold"] = None
+    config["OPTIONS"].setdefault("sslmode", "require" if not DEBUG else "prefer")
+    return config
+
+
+# DATABASE_URL, or POSTGRES_URL as the Supabase Vercel integration names it.
+_database_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
 DATABASES = {
-    "default": {
+    "default": _postgres(_database_url)
+    if _database_url
+    else {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.environ.get("BUILDER_DB_PATH") or BASE_DIR / "builder.sqlite3",
     }
 }
+if not DEBUG and not _database_url:
+    raise RuntimeError("Set DATABASE_URL (Supabase transaction pooler, port 6543)")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 SESSION_COOKIE_NAME = "builder_session"
@@ -75,7 +117,8 @@ if not DEBUG:
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [WEB_DIST] if WEB_DIST.exists() else []
+# The built site (web/dist) is served from the root, like Vercel's CDN does.
+WHITENOISE_ROOT = WEB_DIST if WEB_DIST.exists() else None
 
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
@@ -85,7 +128,12 @@ GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "")
 GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "")
 GITHUB_API = os.environ.get("GITHUB_API", "https://api.github.com").rstrip("/")
 GITHUB_WEB = os.environ.get("GITHUB_WEB", "https://github.com").rstrip("/")
-BUILDER_PUBLIC_URL = os.environ.get("BUILDER_PUBLIC_URL", "").rstrip("/")
+BUILDER_PUBLIC_URL = os.environ.get("BUILDER_PUBLIC_URL", "").rstrip("/") or (
+    f"https://{os.environ['VERCEL_PROJECT_PRODUCTION_URL']}"
+    if os.environ.get("VERCEL_ENV") == "production"
+    and os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+    else ""
+)
 # Sign-in: Hack Club Auth (OpenID Connect). Register the builder as an app with
 # the callback <BUILDER_PUBLIC_URL>/api/auth/callback.
 HACKCLUB_ISSUER = os.environ.get("HACKCLUB_ISSUER", "https://auth.hackclub.com").rstrip("/")
@@ -102,18 +150,10 @@ NDA_API_BASE = os.environ.get("NDA_API_BASE", "").rstrip("/")
 BUILDER_REQUIRE_NDA = _bool("BUILDER_REQUIRE_NDA", True)
 NDA_SIGN_URL = os.environ.get("NDA_SIGN_URL", "")
 
-if not DEBUG:
-    _missing = [
-        name
-        for name, value in (
-            ("HACKCLUB_CLIENT_ID", HACKCLUB_CLIENT_ID),
-            ("HACKCLUB_CLIENT_SECRET", HACKCLUB_CLIENT_SECRET),
-            ("NDA_API_BASE", NDA_API_BASE if BUILDER_REQUIRE_NDA else "set"),
-        )
-        if not value
-    ]
-    if _missing:
-        raise RuntimeError(f"Set {', '.join(_missing)} (see builder/.env.example)")
+# Missing sign-in or NDA settings don't stop the boot: the site stays shut
+# (no sign-in; or the NDA check fails closed) until they're set.
+# Profile pictures: <CACHET_BASE_URL>/users/<slack id>/r redirects to Slack's.
+CACHET_BASE_URL = os.environ.get("CACHET_BASE_URL", "https://cachet.dunkirk.sh").rstrip("/")
 
 # Where the browser lands after the GitHub round trip (the React app).
 BUILDER_APP_URL = os.environ.get("BUILDER_APP_URL", "/").rstrip("/") or "/"

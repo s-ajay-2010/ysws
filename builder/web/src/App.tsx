@@ -1,6 +1,6 @@
 import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccountMenu, HistoryPage, NdaScreen, SignInScreen } from './account'
+import { AccountMenu, HistoryPage, NdaScreen, SignInScreen, ThemeSwitch } from './account'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
 import { clearDraft, loadDraft, saveDraft, slugify, STAGE_LABELS, type Blueprint } from './blueprint'
 import { STEPS, type Update } from './steps'
@@ -136,7 +136,7 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
         <h2 className="mt-5 text-3xl font-bold tracking-tight">Your backend is on GitHub</h2>
         <p className="mt-2 text-stone-500">{created.files} files in one commit at <span className="font-mono">{created.full_name}</span>. Its README has the deploy steps.</p>
         <div className="mt-6 flex justify-center gap-3">
-          <a href={created.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-700">
+          <a href={created.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-stone-50 hover:bg-stone-700">
             Open the repository <ExternalLink className="size-4" />
           </a>
           <Button variant="secondary" onClick={() => setCreated(null)}>Make another</Button>
@@ -160,12 +160,12 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
           <Loader2 className="size-5 animate-spin text-stone-400" />
         ) : !me.connected ? (
           <div className="flex flex-wrap items-center gap-4">
-            <div className="grid size-12 place-items-center rounded-2xl bg-stone-900 text-white"><Github className="size-6" /></div>
+            <div className="grid size-12 place-items-center rounded-2xl bg-stone-900 text-stone-50"><Github className="size-6" /></div>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Connect your GitHub account</p>
               <p className="text-sm text-stone-500">We ask to create repositories for you (and see your organizations). Your token stays on our server and expires with your session.</p>
             </div>
-            <a href="/api/github/login" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-700">
+            <a href="/api/github/login" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-stone-50 hover:bg-stone-700">
               <Github className="size-4" /> Connect GitHub
             </a>
           </div>
@@ -281,16 +281,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen" ref={top}>
-      <header className="border-b border-stone-200/70 bg-white/70 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-stone-200/70 bg-surface/70 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
           <span className="text-lg font-bold tracking-tight whitespace-nowrap">YSWS Builder</span>
           <span className="hidden text-sm text-stone-500 xl:inline">· a You Ship, We Ship backend, made to order</span>
           <nav className="ml-auto flex items-center gap-1">
-            <button type="button" onClick={() => setView('build')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'build' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}`}>
+            <button type="button" onClick={() => setView('build')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'build' ? 'bg-stone-900 text-stone-50' : 'text-stone-600 hover:bg-stone-100'}`}>
               Build
             </button>
-            <button type="button" onClick={() => setView('history')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'history' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}`}>
+            <button type="button" onClick={() => setView('history')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'history' ? 'bg-stone-900 text-stone-50' : 'text-stone-600 hover:bg-stone-100'}`}>
               My backends
             </button>
           </nav>
@@ -307,7 +307,10 @@ export default function App() {
           >
             Start over
           </button>
-          <AccountMenu account={config.account} onSignedOut={reload} />
+          <div className="hidden md:block">
+            <ThemeSwitch />
+          </div>
+          <AccountMenu account={config.account} onSignedOut={reload} onHistory={() => setView('history')} />
         </div>
       </header>
 
@@ -323,7 +326,7 @@ export default function App() {
               key={label}
               type="button"
               onClick={() => go(i)}
-              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition ${i === step ? 'bg-white text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:bg-white/60'}`}
+              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition ${i === step ? 'bg-surface text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:bg-surface/60'}`}
             >
               <span className={`grid size-6 place-items-center rounded-full text-xs ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-orange-600 text-white' : 'bg-stone-200 text-stone-500'}`}>
                 {i < step ? <Check className="size-3.5" /> : <Icon className="size-3.5" />}

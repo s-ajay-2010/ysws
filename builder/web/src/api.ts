@@ -35,7 +35,7 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   return (res.headers.get('content-type')?.includes('json') ? res.json() : res.blob()) as Promise<T>
 }
 
-export type Account = { name: string; email: string; slack_id: string }
+export type Account = { name: string; email: string; slack_id: string; avatar_url: string }
 export type NdaState = { required: boolean; signed: boolean | null; sign_url: string; unavailable?: boolean }
 export type Config = {
   account: Account | null

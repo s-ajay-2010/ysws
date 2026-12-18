@@ -83,10 +83,32 @@ make test       # template backend tests, then the builder's own
 make lint
 ```
 
-## Deploy
+## Deploy (Vercel + Supabase)
 
-Build the site (`make web-build`); Django serves it with the API. Set the
-variables in [`.env.example`](.env.example) and run
-`gunicorn builder_site.wsgi` from `server/` after `manage.py migrate` (the
-database only holds sessions). The GitHub token a visitor grants stays in the
-server-side session, encrypted, and is gone when the session ends.
+The builder runs on Vercel from this repository with **Root Directory
+`builder`** ([`vercel.json`](vercel.json)): the site is built from `web/` and
+served by Vercel's CDN; `/api/*` goes to one Python function
+([`api/index.py`](api/index.py)) that runs the Django app and migrates the
+database on a cold start (under a Postgres advisory lock).
+
+The database is Supabase Postgres through its transaction pooler (port 6543):
+no persistent connections, server-side cursors or prepared statements. The
+builder's tables get row-level security switched on, so Supabase's Data API
+can't read them; the app itself connects as their owner.
+
+Environment variables (Vercel project settings):
+
+| Variable | What |
+| --- | --- |
+| `DATABASE_URL` | Supabase transaction pooler URL (or `POSTGRES_URL` from the Supabase integration) |
+| `BUILDER_SECRET_KEY` | Long random string |
+| `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET` | Hack Club Auth app; callback `https://<domain>/api/auth/callback` |
+| `NDA_API_BASE` | The Hack Club NDA service; until it's set nobody gets in (the check fails closed) |
+| `NDA_SIGN_URL` | Optional: where to sign the NDA |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app; callback `https://<domain>/api/github/callback` |
+
+`BUILDER_PUBLIC_URL` defaults to the production domain and allowed hosts
+include Vercel's own, so nothing else is needed.
+
+The site has a light / dark / system theme switch (header and account menu),
+remembered per browser.

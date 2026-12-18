@@ -6,8 +6,8 @@ import { defineConfig } from 'vite'
 // cookies and CSRF behave as in production. Build: Django serves dist/.
 const backend = process.env.BUILDER_BACKEND ?? 'http://127.0.0.1:8100'
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/static/' : '/',
+export default defineConfig(() => ({
+  base: '/',
   plugins: [react(), tailwindcss()],
   server: { port: 5174, proxy: { '/api': { target: backend } } },
 }))

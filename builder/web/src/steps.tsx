@@ -261,7 +261,7 @@ export function ReviewsStep({ bp, update }: Props) {
             key={mode}
             type="button"
             onClick={() => update((d) => void (d.reviews.mode = mode))}
-            className={`rounded-2xl p-5 text-left ring-1 transition ${bp.reviews.mode === mode ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white ring-stone-200 hover:ring-orange-300'}`}
+            className={`rounded-2xl p-5 text-left ring-1 transition ${bp.reviews.mode === mode ? 'bg-stone-900 text-stone-50 ring-stone-900' : 'bg-surface ring-stone-200 hover:ring-orange-300'}`}
           >
             <p className="font-semibold">{title}</p>
             <p className={`mt-1 text-sm ${bp.reviews.mode === mode ? 'text-stone-300' : 'text-stone-500'}`}>{text}</p>
@@ -296,12 +296,12 @@ export function ReviewsStep({ bp, update }: Props) {
               {stages.map((stage, i) => (
                 <li key={stage} className="flex items-center gap-2 @2xl:contents">
                   <div className={`flex flex-1 items-center gap-3 rounded-2xl p-3 ring-1 ${stage === 'fraud' ? 'bg-red-50 ring-red-200' : 'bg-stone-50 ring-stone-200'}`}>
-                    <span className="grid size-7 place-items-center rounded-full bg-white text-sm font-bold ring-1 ring-stone-200">{i + 1}</span>
+                    <span className="grid size-7 place-items-center rounded-full bg-surface text-sm font-bold ring-1 ring-stone-200">{i + 1}</span>
                     <span className="flex-1 font-medium whitespace-nowrap">{STAGE_LABELS[stage]}</span>
-                    <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} earlier`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg p-1 text-stone-400 hover:bg-white hover:text-stone-800 disabled:opacity-30">
+                    <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} earlier`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg p-1 text-stone-400 hover:bg-surface hover:text-stone-800 disabled:opacity-30">
                       <ArrowUp className="size-4" />
                     </button>
-                    <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} later`} disabled={i === stages.length - 1} onClick={() => move(i, 1)} className="rounded-lg p-1 text-stone-400 hover:bg-white hover:text-stone-800 disabled:opacity-30">
+                    <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} later`} disabled={i === stages.length - 1} onClick={() => move(i, 1)} className="rounded-lg p-1 text-stone-400 hover:bg-surface hover:text-stone-800 disabled:opacity-30">
                       <ArrowDown className="size-4" />
                     </button>
                   </div>

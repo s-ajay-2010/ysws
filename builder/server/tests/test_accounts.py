@@ -211,3 +211,34 @@ def test_reviewer_nda_needs_the_service_url(client, settings):
     assert data["ysws"]["env"]["NDA_API_BASE"] == "https://nda.example.org"
     assert "nda_api_base" not in data["ysws"]["reviews"]
     assert json.dumps(data["ysws"]).count("require_nda") == 1
+
+
+def test_avatar_comes_from_the_picture_claim_or_slack(account, settings):
+    settings.CACHET_BASE_URL = "https://cachet.example.test"
+    assert account.avatar_url == "https://cachet.example.test/users/UORG0001/r"
+    account.picture = "https://images.example.test/me.png"
+    assert account.avatar_url == "https://images.example.test/me.png"
+    account.picture = "javascript:alert(1)"
+    assert account.avatar_url.startswith("https://cachet")
+
+
+def test_deployed_nda_gate_fails_closed_without_a_service_url(settings, account):
+    settings.DEBUG = False
+    settings.BUILDER_REQUIRE_NDA = True
+    settings.NDA_API_BASE = ""
+    response = _post(signed_in_client(account), "/api/validate", {"blueprint": _bp()})
+    assert response.status_code == 503
+
+
+def test_supabase_urls_are_cleaned_for_the_pooler():
+    from builder_site.settings import _postgres
+
+    config = _postgres(
+        "postgres://postgres.ref:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
+        "?sslmode=require&supa=base-pooler.x"
+    )
+    assert config["ENGINE"] == "django.db.backends.postgresql"
+    assert config["PORT"] == 6543 and config["CONN_MAX_AGE"] == 0
+    assert config["DISABLE_SERVER_SIDE_CURSORS"] is True
+    assert config["OPTIONS"]["prepare_threshold"] is None
+    assert "supa" not in config["OPTIONS"]

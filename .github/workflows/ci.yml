@@ -134,7 +134,9 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: builder/server/requirements*.txt
+          cache-dependency-path: |
+            builder/requirements.txt
+            builder/server/requirements-dev.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Ruff

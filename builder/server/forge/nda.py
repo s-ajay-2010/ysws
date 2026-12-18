@@ -20,13 +20,19 @@ class NdaUnavailable(Exception):
 
 
 def required() -> bool:
-    return bool(settings.BUILDER_REQUIRE_NDA and settings.NDA_API_BASE)
+    """Locally (DEBUG) the check is skipped until NDA_API_BASE is set; deployed,
+    a missing NDA_API_BASE keeps everyone out (fails closed)."""
+    if not settings.BUILDER_REQUIRE_NDA:
+        return False
+    return bool(settings.NDA_API_BASE) or not settings.DEBUG
 
 
 def _lookup(info: str) -> str:
     key = f"nda:{info.lower()}"
     if cached := cache.get(key):
         return cached
+    if not settings.NDA_API_BASE:
+        raise NdaUnavailable("NDA_API_BASE isn't set")
     url = f"{settings.NDA_API_BASE.rstrip('/')}/api/v1/nda_status/{quote(info, safe='')}"
     try:
         response = httpx.get(url, headers={"Accept": "application/json"}, timeout=5)

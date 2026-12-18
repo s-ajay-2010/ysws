@@ -2,12 +2,12 @@ import { Loader2, X } from 'lucide-react'
 import { useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 
 export const inputClass =
-  'w-full rounded-xl border-0 bg-stone-50 px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-200 placeholder:text-stone-400 focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none'
+  'w-full rounded-xl border-0 bg-stone-50 px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-200 placeholder:text-stone-400 focus:bg-surface focus:ring-2 focus:ring-orange-500 focus:outline-none'
 
 const variants = {
   primary: 'bg-orange-600 text-white hover:bg-orange-700 shadow-sm shadow-orange-600/20',
-  dark: 'bg-stone-900 text-white hover:bg-stone-700',
-  secondary: 'bg-white text-stone-800 ring-1 ring-stone-200 hover:bg-stone-50',
+  dark: 'bg-stone-900 text-stone-50 hover:bg-stone-700',
+  secondary: 'bg-surface text-stone-800 ring-1 ring-stone-200 hover:bg-stone-50',
   ghost: 'text-stone-600 hover:bg-stone-100',
 }
 
@@ -33,7 +33,7 @@ export function Button({
 }
 
 export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={`@container rounded-3xl bg-white p-6 ring-1 ring-stone-200/70 ${className}`}>{children}</div>
+  return <div className={`@container rounded-3xl bg-surface p-6 ring-1 ring-stone-200/70 ${className}`}>{children}</div>
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -93,7 +93,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       onClick={() => onChange(!checked)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-orange-600' : 'bg-stone-300'}`}
     >
-      <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition ${checked ? 'translate-x-5' : ''}`} />
+      <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow transition ${checked ? 'translate-x-5' : ''}`} />
     </button>
   )
 }
@@ -115,7 +115,7 @@ export function FeatureCard({
   children?: ReactNode
 }) {
   return (
-    <div className={`@container rounded-2xl p-5 ring-1 transition ${on ? 'bg-orange-50/60 ring-orange-200' : 'bg-white ring-stone-200'}`}>
+    <div className={`@container rounded-2xl p-5 ring-1 transition ${on ? 'bg-orange-50/60 ring-orange-200' : 'bg-surface ring-stone-200'}`}>
       <div className="flex items-start gap-4">
         <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${on ? 'bg-orange-600 text-white' : 'bg-stone-100 text-stone-500'}`}>{icon}</div>
         <div className="min-w-0 flex-1">
@@ -143,9 +143,9 @@ export function Tags({ value, onChange, placeholder }: { value: string[]; onChan
     } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-stone-50 px-2 py-2 ring-1 ring-stone-200 focus-within:bg-white focus-within:ring-2 focus-within:ring-orange-500">
+    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-stone-50 px-2 py-2 ring-1 ring-stone-200 focus-within:bg-surface focus-within:ring-2 focus-within:ring-orange-500">
       {value.map((tag) => (
-        <span key={tag} className="flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-sm ring-1 ring-stone-200">
+        <span key={tag} className="flex items-center gap-1 rounded-lg bg-surface px-2 py-0.5 text-sm ring-1 ring-stone-200">
           {tag}
           <button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(value.filter((t) => t !== tag))}>
             <X className="size-3 text-stone-400 hover:text-stone-700" />

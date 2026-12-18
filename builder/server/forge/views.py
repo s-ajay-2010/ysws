@@ -122,7 +122,12 @@ def account_required(view):
 def _account_json(account: Account | None) -> dict | None:
     if account is None:
         return None
-    return {"name": account.name, "email": account.email, "slack_id": account.slack_id}
+    return {
+        "name": account.name,
+        "email": account.email,
+        "slack_id": account.slack_id,
+        "avatar_url": account.avatar_url,
+    }
 
 
 @require_GET
@@ -195,6 +200,7 @@ def auth_callback(request):
             "name": hca.claim(claims, "name", "preferred_username"),
             "slack_id": hca.claim(claims, "slack_id"),
             "verification_status": hca.claim(claims, "verification_status")[:32],
+            "picture": hca.claim(claims, "picture")[:500],
         },
     )
     _sign_in(request, account)

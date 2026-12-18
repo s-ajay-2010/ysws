@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>YSWS Builder</title>
+    <script>
+      // Apply the saved theme before the first paint (see src/theme.ts).
+      try {
+        var t = localStorage.getItem('ysws-builder-theme')
+        if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

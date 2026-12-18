@@ -1,10 +1,18 @@
-import { ExternalLink, FileArchive, FileSignature, Loader2, LogOut, PencilRuler, RefreshCw, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronDown, ExternalLink, FileArchive, FileSignature, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, Sun, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useTheme } from './theme'
 import { deleteGeneration, devLogin, listGenerations, logout, type Account, type Config, type Generation } from './api'
 import { Button, Card, GithubMark } from './ui'
 
 function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="grid min-h-screen place-items-center px-4">{children}</div>
+  return (
+    <div className="relative grid min-h-screen place-items-center px-4">
+      <div className="absolute top-4 right-4">
+        <ThemeSwitch />
+      </div>
+      {children}
+    </div>
+  )
 }
 
 function Logo() {
@@ -25,7 +33,7 @@ export function SignInScreen({ config, onSignedIn }: { config: Config; onSignedI
         </p>
         {failed && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">That sign-in didn’t work. Try again.</p>}
         {config.signin_enabled ? (
-          <a href="/api/auth/login" className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700">
+          <a href="/api/auth/login" className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-stone-900 px-5 py-3 text-sm font-semibold text-stone-50 hover:bg-stone-700">
             Sign in with Hack Club
           </a>
         ) : (
@@ -54,7 +62,7 @@ export function NdaScreen({ config, onRetry }: { config: Config; onRetry: () => 
   return (
     <Centered>
       <Card className="w-full max-w-md p-8">
-        <div className="grid size-12 place-items-center rounded-2xl bg-stone-900 text-white">
+        <div className="grid size-12 place-items-center rounded-2xl bg-stone-900 text-stone-50">
           <FileSignature className="size-6" />
         </div>
         <h1 className="mt-5 text-2xl font-bold tracking-tight">{down ? 'Can’t check your NDA right now' : 'Sign the Hack Club NDA'}</h1>
@@ -81,13 +89,108 @@ export function NdaScreen({ config, onRetry }: { config: Config; onRetry: () => 
   )
 }
 
-export function AccountMenu({ account, onSignedOut }: { account: Account; onSignedOut: () => void }) {
+function Avatar({ account, size = 'size-9' }: { account: Account; size?: string }) {
+  const [broken, setBroken] = useState(false)
+  const label = account.name || account.email || '?'
+  if (account.avatar_url && !broken) {
+    return <img src={account.avatar_url} alt="" onError={() => setBroken(true)} className={`${size} rounded-full object-cover ring-2 ring-surface`} />
+  }
   return (
-    <div className="flex items-center gap-3">
-      <span className="hidden text-sm whitespace-nowrap text-stone-600 lg:inline">{account.name || account.email}</span>
-      <Button variant="ghost" onClick={() => logout().then(onSignedOut)} aria-label="Sign out">
-        <LogOut className="size-4" />
-      </Button>
+    <span className={`${size} grid place-items-center rounded-full bg-orange-100 text-sm font-bold text-orange-700`}>
+      {label.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
+/** Light / dark / system switch: a compact segmented control. */
+export function ThemeSwitch() {
+  const [theme, setTheme] = useTheme()
+  const options = [
+    { key: 'light' as const, icon: <Sun className="size-4" />, label: 'Light' },
+    { key: 'dark' as const, icon: <Moon className="size-4" />, label: 'Dark' },
+    { key: 'system' as const, icon: <Monitor className="size-4" />, label: 'System' },
+  ]
+  return (
+    <div className="inline-flex rounded-full bg-stone-100 p-0.5 ring-1 ring-stone-200" role="radiogroup" aria-label="Theme">
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          role="radio"
+          aria-checked={theme === o.key}
+          title={o.label}
+          aria-label={o.label}
+          onClick={() => setTheme(o.key)}
+          className={`grid size-7 place-items-center rounded-full transition ${theme === o.key ? 'bg-surface text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'}`}
+        >
+          {o.icon}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The signed-in account: picture button with a dropdown. */
+export function AccountMenu({ account, onSignedOut, onHistory }: { account: Account; onSignedOut: () => void; onHistory: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [])
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1 rounded-full p-0.5 ring-2 ring-transparent transition hover:ring-orange-200"
+        aria-label="Account menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <Avatar account={account} />
+        <ChevronDown className={`size-4 text-stone-400 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl bg-surface py-1 shadow-xl ring-1 ring-stone-200">
+          <div className="flex items-center gap-3 border-b border-stone-100 px-4 py-3">
+            <Avatar account={account} size="size-10" />
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{account.name || 'You'}</p>
+              <p className="truncate text-xs text-stone-500">{account.email || account.slack_id}</p>
+            </div>
+          </div>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              onHistory()
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-50"
+          >
+            <FolderGit2 className="size-4" /> My backends
+          </button>
+          <div className="flex items-center justify-between px-4 py-2 text-sm">
+            <span>Theme</span>
+            <ThemeSwitch />
+          </div>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => logout().then(onSignedOut)}
+            className="flex w-full items-center gap-2 border-t border-stone-100 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+          >
+            <LogOut className="size-4" /> Sign out
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -115,7 +218,7 @@ export function HistoryPage({ onOpen }: { onOpen: (id: number) => void }) {
           <ul className="divide-y divide-stone-100">
             {items.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center gap-4 px-4 py-3.5">
-                <div className={`grid size-10 place-items-center rounded-xl ${g.kind === 'github' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-500'}`}>
+                <div className={`grid size-10 place-items-center rounded-xl ${g.kind === 'github' ? 'bg-stone-900 text-stone-50' : 'bg-stone-100 text-stone-500'}`}>
                   {g.kind === 'github' ? <GithubMark className="size-5" /> : <FileArchive className="size-5" />}
                 </div>
                 <div className="min-w-0 flex-1">
