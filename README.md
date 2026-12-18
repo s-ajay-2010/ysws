@@ -60,7 +60,6 @@ server/       the builder's API (Django): blueprint checks, file rendering,
 web/          the builder's site (Vite + React + Tailwind)
 template/     the backend every generated repo starts from (with its tests)
 api/          the Vercel entry point (one Python function for /api/*)
-full-site/    a complete YSWS site: backend, participant app, setup console
 ```
 
 ## Run it locally
@@ -113,7 +112,8 @@ include Vercel's own, so nothing else is needed.
 The site has a light / dark / system theme switch (header and account menu),
 remembered per browser.
 
-## Also in this repository
+## Also see
 
-[`full-site/`](full-site/) is a complete YSWS site (backend, participant app
-and organizer setup console). See [`full-site/README.md`](full-site/README.md).
+The [`full-site`](https://github.com/s-ajay-2010/ysws/tree/full-site) branch
+holds a complete YSWS site (backend, participant app and organizer setup
+console).

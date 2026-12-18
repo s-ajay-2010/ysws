@@ -7,7 +7,7 @@
   "functions": {
     "api/index.py": {
       "includeFiles": "{server/**,template/**}",
-      "excludeFiles": "{web/**,full-site/**,server/tests/**,**/__pycache__/**,server/*.sqlite3}",
+      "excludeFiles": "{web/**,server/tests/**,**/__pycache__/**,server/*.sqlite3}",
       "maxDuration": 60
     }
   },

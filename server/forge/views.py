@@ -442,8 +442,7 @@ def app_view(request, path: str = ""):
     index = settings.WEB_DIST / "index.html"
     if not index.exists():
         return HttpResponse(
-            "The builder's web app isn't built. "
-            "Run: cd web && npm install && npm run build",
+            "The builder's web app isn't built. Run: cd web && npm install && npm run build",
             status=503,
             content_type="text/plain",
         )
