@@ -9,8 +9,16 @@ from django.http import HttpResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.web import api as spa_api
+
 urlpatterns = [
     path("", include("apps.web.urls")),
+    # The React app (frontend/) and the two endpoints only it needs.
+    path("app", spa_api.spa),
+    path("app/", spa_api.spa),
+    path("app/<path:path>", spa_api.spa),
+    path("api/v1/session", spa_api.session, name="session"),
+    path("api/v1/hackatime/projects", spa_api.hackatime_projects, name="hackatime-projects"),
     path("django-admin/", admin.site.urls),
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/hackatime/", include("apps.hackatime.urls")),

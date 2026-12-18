@@ -161,6 +161,10 @@ CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
 # ---------------------------------------------------------------------------
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# The built React app (frontend/, `npm run build`) is served from /static/app/;
+# its index.html is answered for every /app/ route by apps.web.api.spa.
+_SPA_DIST = BASE_DIR / "frontend" / "dist"
+STATICFILES_DIRS = [("app", _SPA_DIST)] if _SPA_DIST.is_dir() else []
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env.str("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 

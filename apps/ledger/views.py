@@ -24,7 +24,8 @@ class LedgerEntryViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         queryset = LedgerEntry.objects.select_related("project")
         user = self.request.user
-        if user.is_admin_role:
+        # ?mine=1 lets an admin read their own wallet like anyone else.
+        if user.is_admin_role and self.request.query_params.get("mine") != "1":
             return queryset
         return queryset.filter(user=user)
 

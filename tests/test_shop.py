@@ -81,8 +81,10 @@ def _buy(user, item, *, quantity=1, key=None):
 # -- catalogue ---------------------------------------------------------------
 
 
-def test_items_require_sign_in(open_shop):
-    assert _api().get(ITEMS_URL).status_code == 403
+def test_items_are_public_but_buying_needs_sign_in(open_shop):
+    item = _item(name="Sticker pack", price=30)
+    assert _api().get(ITEMS_URL).status_code == 200
+    assert _api().post(ORDERS_URL, {"item_id": item.pk}, format="json").status_code == 403
 
 
 def test_only_active_items_are_listed(open_shop, make_user):

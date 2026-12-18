@@ -17,6 +17,8 @@ from apps.accounts.permissions import IsActiveUser
 from apps.common.images import check_image_upload
 from apps.common.pagination import DefaultCursorPagination
 from apps.common.ratelimit import ScopedRateThrottle
+from apps.hackatime import services as hackatime_services
+from apps.hackatime.client import HackatimeError
 from apps.projects import services
 from apps.projects.models import Project
 from apps.projects.permissions import IsProjectOwner, IsProjectOwnerOrReviewer
@@ -42,7 +44,7 @@ class ProjectCheckThrottle(ScopedRateThrottle):
 
 
 # Writes that only the project's owner may make.
-_OWNER_ACTIONS = ("update", "partial_update", "destroy", "ship", "cover")
+_OWNER_ACTIONS = ("update", "partial_update", "destroy", "ship", "cover", "hackatime")
 
 
 def _locked(project: Project) -> Response | None:
@@ -134,6 +136,52 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 # Drop the replaced file only once the new name is committed.
                 storage = project.cover.storage
                 transaction.on_commit(lambda: storage.delete(old))
+        return Response(self.get_serializer(project).data)
+
+    @action(detail=True, methods=["put"], url_path="hackatime")
+    def hackatime(self, request, pk=None):
+        """Link exactly ``{"names": [...]}`` of the owner's Hackatime projects.
+
+        Every name must be one of the owner's own Hackatime projects, and none
+        may already count towards another of their projects.
+        """
+        project = self.get_object()
+        if (refused := _locked(project)) is not None:
+            return refused
+        names = request.data.get("names") if isinstance(request.data, dict) else None
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            return Response(
+                {"detail": "Send names as a list of strings.", "code": "invalid"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            available = {p.name for p in hackatime_services.list_projects(user=request.user)}
+        except hackatime_services.NotLinked:
+            return Response(
+                {"detail": "Connect Hackatime first.", "code": "hackatime_not_linked"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except HackatimeError:
+            return Response(
+                {"detail": "Hackatime isn't answering right now.", "code": "hackatime_unavailable"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        unknown = sorted({n.strip() for n in names} - available - {""})
+        if unknown:
+            return Response(
+                {
+                    "detail": f'"{unknown[0]}" is not one of your Hackatime projects.',
+                    "code": "invalid",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            services.set_hackatime_projects(project, names)
+        except services.HackatimeLinkError as exc:
+            return Response(
+                {"detail": exc.message, "code": "invalid"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        project.refresh_from_db()
         return Response(self.get_serializer(project).data)
 
     @action(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsActiveUser, IsAdminRole
@@ -35,11 +35,14 @@ def _error(exc: ShopError) -> Response:
 
 
 class ShopItemViewSet(viewsets.ReadOnlyModelViewSet):
-    """Active items only; stock and price are maintained by admins."""
+    """Active items only; stock and price are maintained by admins.
+
+    Public, like the server-rendered /shop/ page: buying still needs sign-in.
+    """
 
     queryset = ShopItem.objects.filter(is_active=True)
     serializer_class = ShopItemSerializer
-    permission_classes = [IsAuthenticated, IsActiveUser]
+    permission_classes = [AllowAny]
     pagination_class = DefaultCursorPagination
 
 

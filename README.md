@@ -83,6 +83,41 @@ def needs_readme(data):
 | 9 | User-facing site shell (landing, dashboard, sign-out) | done |
 | 10 | Program-agnostic: configurable identity, currency and project rules | done |
 
+## React app
+
+`frontend/` is a React + TypeScript app (Vite, Tailwind, TanStack Query) that
+does everything a participant needs: landing page, a dashboard with a setup
+checklist, a three-step ship flow (details, checks, ship) with Hackatime
+project picking and cover upload, the shop, orders, a wallet with the ledger
+history, and settings. It reads the program's name, currency and rules from the
+API, so it needs no per-program changes. Admins keep using the Django panel at
+`/admin`.
+
+```bash
+make frontend-install
+make run            # Django on :8000
+make frontend-dev   # Vite on :5173, proxies /api and /media to Django
+```
+
+Open http://localhost:5173/app/. For sign-in to come back to Vite in dev, point
+the OAuth redirects through it: `HACKCLUB_REDIRECT_URI` and
+`HACKATIME_REDIRECT_URI` at `http://localhost:5173/api/v1/...`.
+
+In production, `make frontend-build` writes `frontend/dist/`; Django then serves
+the assets from `/static/app/` (run `collectstatic` after building) and the page
+for every `/app/...` route. Set `AUTH_POST_LOGIN_REDIRECT=/app/dashboard` to land
+people in the app after sign-in. Same origin, so sessions, CSRF and the CSP work
+unchanged.
+
+The app uses two endpoints made for it:
+
+* `GET /api/v1/session` (public) - program, rules, shop state, the signed-in
+  user (or `null`) with balance and Hackatime state, pending flash messages,
+  and a CSRF token (the CSRF cookie is HttpOnly).
+* `GET /api/v1/hackatime/projects` and `PUT /api/v1/projects/{id}/hackatime/`
+  `{"names": [...]}` - list and link Hackatime projects (names must be the
+  owner's own).
+
 ## Local development
 
 Requires Python 3.12 and PostgreSQL 16.
