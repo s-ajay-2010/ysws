@@ -34,7 +34,7 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from forge import github, hca, nda
+from forge import github, hca, nda, platform_docs
 from forge.blueprint import REPO_NAME_RE, merged, summary, to_ysws
 from forge.models import Account, Generation
 from forge.render import as_zip, render
@@ -482,6 +482,51 @@ def app_view(request, path: str = ""):
         )
     response = HttpResponse(index.read_text())
     response["Cache-Control"] = "no-cache"
+    return response
+
+
+# -- another review platform ----------------------------------------------------------
+
+
+@require_POST
+@account_required
+def analyze_platform_view(request):
+    """``{markdown, ship_fields?}`` -> the platform analysis (Claude Haiku)."""
+    if len(request.body) > 450 * 1024:
+        return _error("Those docs are too large. Keep the API reference parts.", 413, "too_long")
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("markdown"), str):
+        return _error('Send {"markdown": "..."} as JSON.')
+    key = f"builder-analyses:{request.account.pk}"
+    used = cache.get(key, 0)
+    if used >= settings.PLATFORM_ANALYSES_PER_HOUR:
+        return _error("That's a lot of analyses this hour. Try again later.", 429, "busy")
+    cache.set(key, used + 1, 3600)
+    fields = data.get("ship_fields") if isinstance(data.get("ship_fields"), list) else []
+    keys = [str(f.get("key")) for f in fields if isinstance(f, dict) and f.get("key")]
+    try:
+        analysis = platform_docs.analyze(data["markdown"], keys)
+    except platform_docs.AnalysisError as exc:
+        return _error(exc.message, exc.status, exc.code)
+    return JsonResponse({"analysis": analysis, "model": platform_docs.MODEL})
+
+
+@require_GET
+def starter_preview_view(request):
+    """The starter site's files, for the builder's live preview."""
+    from forge.render import STARTER
+
+    response = JsonResponse(
+        {
+            "html": (STARTER / "index.html").read_text(),
+            "css": (STARTER / "app.css").read_text(),
+            "js": (STARTER / "app.js").read_text(),
+        }
+    )
+    response["Cache-Control"] = "public, max-age=300"
     return response
 
 

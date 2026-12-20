@@ -13,6 +13,25 @@ export type PayoutBlock =
   | { type: 'bonus'; amount: number; label: string; when: 'always' | 'first_ship' }
   | { type: 'cap'; max: number; label: string }
 
+export type Endpoint = { method: string; url: string; purpose: string }
+export type PlatformAnalysis = {
+  platform_name: string
+  summary: string
+  auth: string
+  submit: Endpoint | null
+  submit_fields: { platform_field: string; source: string; required: boolean; notes: string }[]
+  decision_mechanism: 'webhook' | 'polling' | 'both' | 'unclear'
+  webhook_events: string[]
+  webhook_verification: string
+  polling: Endpoint | null
+  status_mapping: { platform_status: string; our_status: string }[]
+  hours_field: string
+  other_endpoints: Endpoint[]
+  env_vars: { name: string; purpose: string }[]
+  next_steps: string[]
+  warnings: string[]
+}
+
 export type Frontend = {
   enabled: boolean
   accent: string
@@ -45,7 +64,7 @@ export type Blueprint = {
     hackatime_start_date: string | null
   }
   signin: { allow_signups: boolean; require_verification: boolean }
-  reviews: { mode: 'own' | 'ari'; stages: StageEntry[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string }
+  reviews: { mode: 'own' | 'ari' | 'other'; platform: PlatformAnalysis | null; stages: StageEntry[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string }
   reviewer_pay: { enabled: boolean; per_review: number }
   multipliers: {
     quality: { enabled: boolean; min: number; max: number; default: number }

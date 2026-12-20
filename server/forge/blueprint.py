@@ -48,6 +48,9 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
         # NDA service (empty = the builder's own NDA_API_BASE).
         "require_nda": True,
         "nda_api_base": "",
+        # mode "other": another review platform, read from its docs. Holds the
+        # analysis (see forge/platform_docs.py), not the docs themselves.
+        "platform": None,
     },
     "reviewer_pay": {"enabled": False, "per_review": 2},
     "multipliers": {
@@ -217,6 +220,13 @@ def to_ysws(blueprint: dict) -> tuple[dict, list[str]]:
 
     env_block = _env(bp)
     reviews = dict(bp["reviews"])
+    platform = reviews.pop("platform", None)
+    if reviews.get("mode") == "other":
+        # The backend runs its own review pipeline until the platform is wired
+        # in; the analysis goes into the repo as a plan (forge/render.py).
+        if not isinstance(platform, dict) or not platform.get("platform_name"):
+            errors.append("reviews.platform: analyze the review platform's docs first")
+        reviews["mode"] = "own"
     nda_base = str(reviews.pop("nda_api_base", "") or settings.NDA_API_BASE or "").rstrip("/")
     nda_base = nda_base.removesuffix("/api/v1/nda_status").rstrip("/")
     if reviews["mode"] == "own" and reviews.get("require_nda"):

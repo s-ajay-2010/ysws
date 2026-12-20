@@ -17,6 +17,8 @@ import {
 import { STAGE_LABELS, keyFrom, slugify, stageKey, type Blueprint, type FieldType, type Frontend, type PayoutBlock, type ShipField, type StageEntry } from './blueprint'
 import { useState } from 'react'
 import { Palette, SortableList } from './dnd'
+import { PlatformPanel } from './platform'
+import { SitePreview } from './preview'
 import { Card, DurationInput, FeatureCard, Field, NumberInput, StepHeader, Tags, Text, Toggle, inputClass } from './ui'
 
 export type Update = (fn: (draft: Blueprint) => void) => void
@@ -375,7 +377,7 @@ function StageRow({ stage, index, onChange }: { stage: StageEntry; index: number
 }
 
 export function ReviewsStep({ bp, update }: Props) {
-  const own = bp.reviews.mode === 'own'
+  const own = bp.reviews.mode !== 'ari'
   const stages = bp.reviews.stages
   const hasFraud = stages.some((st) => stageKey(st) === 'fraud')
   const f = bp.fraud
@@ -385,11 +387,12 @@ export function ReviewsStep({ bp, update }: Props) {
         Who decides whether a ship gets paid. Use Hack Club’s Ari, or run your own reviews with a built-in reviewer panel
         and API.
       </StepHeader>
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+      <div className="@container mb-6"><div className="grid gap-3 @2xl:grid-cols-3">
         {(
           [
             ['own', 'Our own reviewers', 'Two-reviewer approval, fraud checks, a reviewer panel and API in your backend.'],
             ['ari', 'Hack Club’s Ari', 'Ships go to Ari; its decisions come back by webhook.'],
+            ['other', 'Another platform', 'Paste its API docs; we work out the endpoints and how to wire it in.'],
           ] as const
         ).map(([mode, title, text]) => (
           <button
@@ -402,8 +405,9 @@ export function ReviewsStep({ bp, update }: Props) {
             <p className={`mt-1 text-sm ${bp.reviews.mode === mode ? 'text-stone-300' : 'text-stone-500'}`}>{text}</p>
           </button>
         ))}
-      </div>
+      </div></div>
 
+      {bp.reviews.mode === 'other' && <PlatformPanel bp={bp} update={update} />}
       {own && (
         <>
           <Card className="mb-6">
@@ -613,8 +617,6 @@ export function ShipFormStep({ bp, update }: Props) {
 export function SiteStep({ bp, update }: Props) {
   const fe = bp.frontend
   const set = (patch: Partial<Frontend>) => update((d) => void Object.assign(d.frontend, patch))
-  const [first, ...rest] = (fe.hero_title || '').split('|')
-  const dark = fe.theme === 'dark'
   return (
     <>
       <StepHeader step={8} title="Starter site">
@@ -625,7 +627,7 @@ export function SiteStep({ bp, update }: Props) {
       <FeatureCard icon={<LayoutTemplate className="size-5" />} title="Generate a starter site" text="Turn off if you’ll build the frontend yourself from the start." on={fe.enabled} onToggle={(v) => set({ enabled: v })} />
       {fe.enabled && (
         <div className="@container mt-4">
-        <div className="grid gap-6 @3xl:grid-cols-[1fr_20rem]">
+        <div className="grid gap-6">
           <Card className="grid gap-4 @xl:grid-cols-2">
             <Field label="Accent colour">
               <div className="flex gap-2">
@@ -660,21 +662,9 @@ export function SiteStep({ bp, update }: Props) {
               ))}
             </div>
           </Card>
-          <div className={`h-fit overflow-hidden rounded-2xl ring-1 ring-stone-200 ${dark ? 'bg-[#0c0a09] text-[#fafaf9]' : 'bg-[#fafaf9] text-[#1c1917]'}`}>
-            <div className="flex items-center gap-2 px-4 py-3 text-sm font-bold">
-              <span className="grid size-6 place-items-center rounded-md text-xs text-white" style={{ background: fe.accent }}>{fe.logo || (bp.program.name || 'Y').slice(0, 1)}</span>
-              {bp.program.name || 'Your program'}
-              <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] text-white" style={{ background: fe.accent }}>Sign in</span>
-            </div>
-            <div className="px-4 pt-6 pb-8">
-              <p className="text-2xl leading-tight font-extrabold">
-                {first}
-                {rest.length > 0 && (<><br /><span style={{ color: fe.accent }}>{rest.join(' ')}</span></>)}
-              </p>
-              <p className="mt-2 text-xs opacity-60">{fe.hero_text || bp.program.tagline}</p>
-              <span className="mt-4 inline-block rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: fe.accent }}>Sign in with Hack Club</span>
-            </div>
-          </div>
+        </div>
+        <div className="mt-6">
+          <SitePreview bp={bp} />
         </div>
         </div>
       )}

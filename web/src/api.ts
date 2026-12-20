@@ -1,4 +1,4 @@
-import type { Blueprint } from './blueprint'
+import type { Blueprint, PlatformAnalysis } from './blueprint'
 
 let csrf = ''
 
@@ -73,6 +73,10 @@ export const logout = () => request('/api/auth/logout', { method: 'POST' })
 export const listGenerations = () => request<{ generations: Generation[] }>('/api/generations')
 export const getGeneration = (id: number) => request<Generation & { blueprint: Blueprint }>(`/api/generations/${id}`)
 export const deleteGeneration = (id: number) => request(`/api/generations/${id}`, { method: 'DELETE' })
+
+export const analyzePlatform = (markdown: string, ship_fields: { key: string }[]) =>
+  request<{ analysis: PlatformAnalysis; model: string }>('/api/review-platform/analyze', { method: 'POST', json: { markdown, ship_fields } })
+export const starterPreview = () => request<{ html: string; css: string; js: string }>('/api/starter-preview')
 
 export const validate = (blueprint: Blueprint) => request<Validation>('/api/validate', { method: 'POST', json: { blueprint } })
 export const githubMe = () => request<GitHubMe>('/api/github/me')

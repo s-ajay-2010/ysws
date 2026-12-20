@@ -2,6 +2,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Exte
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountMenu, HistoryPage, NdaScreen, ThemeSwitch } from './account'
 import { Landing } from './landing'
+import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
 import { clearDraft, loadDraft, saveDraft, slugify, stageLabel, type Blueprint } from './blueprint'
 import { STEPS, type Update } from './steps'
@@ -26,10 +27,10 @@ function useValidation(bp: Blueprint | null) {
   return { result, pending }
 }
 
-function Preview({ bp, validation, pending }: { bp: Blueprint; validation: Validation | null; pending: boolean }) {
+function Preview({ bp, validation, pending, onOpenSite }: { bp: Blueprint; validation: Validation | null; pending: boolean; onOpenSite: () => void }) {
   const [showJson, setShowJson] = useState(false)
   const m = bp.multipliers
-  const own = bp.reviews.mode === 'own'
+  const own = bp.reviews.mode !== 'ari'
   const multipliers = bp.payouts.blocks.map((b) =>
     b.type === 'quality' ? `quality ×${m.quality.min}–${m.quality.max}`
     : b.type === 'first_ship' ? `first ship ×${m.first_ship.multiplier}`
@@ -57,12 +58,13 @@ function Preview({ bp, validation, pending }: { bp: Blueprint; validation: Valid
           <Row label="Pays">{bp.currency.per_hour} {bp.currency.symbol} / hour{bp.currency.max_hours ? `, ≤ ${bp.currency.max_hours} h` : ''}</Row>
           <Row label="Payout">{multipliers.length ? multipliers.join(' → ') : 'hours × rate'}</Row>
           {bp.ship_fields.length > 0 && <Row label="Ship form">{bp.ship_fields.map((f) => f.label).join(' · ')}</Row>}
-          <Row label="Reviews">{own ? bp.reviews.stages.map(stageLabel).join(' → ') : 'Ari'}</Row>
+          <Row label="Reviews">{bp.reviews.mode === 'ari' ? 'Ari' : (bp.reviews.mode === 'other' ? `${bp.reviews.platform?.platform_name ?? 'another platform'} (plan) · until then ` : '') + bp.reviews.stages.map(stageLabel).join(' → ')}</Row>
           {own && <Row label="Reviewer pay">{bp.reviewer_pay.enabled ? `${bp.reviewer_pay.per_review} ${bp.currency.symbol} / review` : 'off'}</Row>}
           <Row label="Site">{bp.frontend.enabled ? 'starter site at /app/' : 'bring your own'}</Row>
           <Row label="Extras">{[bp.modules.shop && 'shop', bp.modules.slack && 'Slack', bp.modules.airtable && 'Airtable', bp.signin.require_verification && 'verified only'].filter(Boolean).join(' · ') || 'none'}</Row>
         </dl>
       </div>
+      {bp.frontend.enabled && <SitePreview bp={bp} compact onExpand={onOpenSite} />}
       {validation && !validation.ok && (
         <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           <p className="font-semibold">Fix these first</p>
@@ -358,7 +360,7 @@ export default function App() {
         </main>
 
         <aside className="lg:sticky lg:top-8 lg:self-start">
-          <Preview bp={bp} validation={result} pending={pending} />
+          <Preview bp={bp} validation={result} pending={pending} onOpenSite={() => go(STEPS.findIndex((st) => st.key === 'site'))} />
         </aside>
       </div>
       )}

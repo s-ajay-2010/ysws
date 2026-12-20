@@ -157,6 +157,11 @@ NDA_SIGN_URL = os.environ.get("NDA_SIGN_URL", "")
 # Profile pictures: <CACHET_BASE_URL>/users/<slack id>/r redirects to Slack's.
 CACHET_BASE_URL = os.environ.get("CACHET_BASE_URL", "https://cachet.dunkirk.sh").rstrip("/")
 
+# Reading another review platform's docs (Claude Haiku). Without a key the
+# "Another platform" analyzer is off.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+PLATFORM_ANALYSES_PER_HOUR = int(os.environ.get("PLATFORM_ANALYSES_PER_HOUR", "10"))
+
 # Where the browser lands after the GitHub round trip (the React app).
 BUILDER_APP_URL = os.environ.get("BUILDER_APP_URL", "/").rstrip("/") or "/"
 
