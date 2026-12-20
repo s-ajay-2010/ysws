@@ -1,7 +1,7 @@
 import { ChevronDown, ExternalLink, FileArchive, FileSignature, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTheme } from './theme'
-import { deleteGeneration, devLogin, listGenerations, logout, type Account, type Config, type Generation } from './api'
+import { deleteGeneration, listGenerations, logout, type Account, type Config, type Generation } from './api'
 import { Button, Card, GithubMark } from './ui'
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -12,48 +12,6 @@ function Centered({ children }: { children: React.ReactNode }) {
       </div>
       {children}
     </div>
-  )
-}
-
-function Logo() {
-  return <div className="grid size-12 place-items-center rounded-2xl bg-orange-600 text-lg font-bold text-white">Y</div>
-}
-
-export function SignInScreen({ config, onSignedIn }: { config: Config; onSignedIn: () => void }) {
-  const failed = new URLSearchParams(window.location.search).get('signin') === 'failed'
-  const [busy, setBusy] = useState(false)
-  return (
-    <Centered>
-      <Card className="w-full max-w-md p-8">
-        <Logo />
-        <h1 className="mt-5 text-3xl font-bold tracking-tight">YSWS Builder</h1>
-        <p className="mt-2 text-stone-500">
-          Pick how your You Ship, We Ship program works and get a ready-to-deploy backend in your GitHub. Sign in with your
-          Hack Club account to start.
-        </p>
-        {failed && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">That sign-in didn’t work. Try again.</p>}
-        {config.signin_enabled ? (
-          <a href="/api/auth/login" className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-stone-900 px-5 py-3 text-sm font-semibold text-stone-50 hover:bg-stone-700">
-            Sign in with Hack Club
-          </a>
-        ) : (
-          <p className="mt-6 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Hack Club sign-in isn’t set up on this builder yet.</p>
-        )}
-        {config.dev_login && (
-          <Button
-            variant="secondary"
-            className="mt-3 w-full"
-            loading={busy}
-            onClick={() => {
-              setBusy(true)
-              devLogin().then(onSignedIn).finally(() => setBusy(false))
-            }}
-          >
-            Sign in as a dev organizer (local only)
-          </Button>
-        )}
-      </Card>
-    </Centered>
   )
 }
 

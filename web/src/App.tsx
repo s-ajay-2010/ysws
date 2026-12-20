@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccountMenu, HistoryPage, NdaScreen, SignInScreen, ThemeSwitch } from './account'
+import { AccountMenu, HistoryPage, NdaScreen, ThemeSwitch } from './account'
+import { Landing } from './landing'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
 import { clearDraft, loadDraft, saveDraft, slugify, STAGE_LABELS, type Blueprint } from './blueprint'
 import { STEPS, type Update } from './steps'
@@ -276,7 +277,7 @@ export default function App() {
 
   if (failed) return <div className="grid min-h-screen place-items-center text-stone-500">The builder’s server isn’t answering. Try again in a moment.</div>
   if (!config || !bp) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>
-  if (!config.account) return <SignInScreen config={config} onSignedIn={reload} />
+  if (!config.account) return <Landing config={config} onSignedIn={reload} />
   if (config.nda.required && config.nda.signed !== true) return <NdaScreen config={config} onRetry={reload} />
 
   return (
