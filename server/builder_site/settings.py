@@ -157,9 +157,14 @@ NDA_SIGN_URL = os.environ.get("NDA_SIGN_URL", "")
 # Profile pictures: <CACHET_BASE_URL>/users/<slack id>/r redirects to Slack's.
 CACHET_BASE_URL = os.environ.get("CACHET_BASE_URL", "https://cachet.dunkirk.sh").rstrip("/")
 
-# Reading another review platform's docs (Claude Haiku). Without a key the
-# "Another platform" analyzer is off.
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+# Reading another review platform's docs: any OpenAI-compatible chat endpoint,
+# with the builder owner's own key. Default: NVIDIA's free Kimi K3.1 Pro
+# endpoint (build.nvidia.com). Without LLM_API_KEY the analyzer is off.
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+LLM_API_KEY = os.environ.get("LLM_API_KEY") or os.environ.get("NVIDIA_API_KEY", "")
+LLM_MODEL = os.environ.get("LLM_MODEL", "moonshotai/kimi-k3.1-pro")
+LLM_REASONING_EFFORT = os.environ.get("LLM_REASONING_EFFORT", "low")
+LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "55"))
 PLATFORM_ANALYSES_PER_HOUR = int(os.environ.get("PLATFORM_ANALYSES_PER_HOUR", "10"))
 
 # Where the browser lands after the GitHub round trip (the React app).

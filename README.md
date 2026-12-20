@@ -13,7 +13,7 @@ the frontend.
 | Program | Name, short id, tagline, track, Slack channel, contact email |
 | Payouts | Currency, rate per approved hour, hour cap, **reviewer pay**; **payout blocks dragged into order**: quality score, first-ship bonus, streak bonus, events, flat bonuses (every ship or first only) and a cap, with a live “what a ship earns” preview |
 | Events | **Limited-time events**, each with its own multiplier for shipped hours and for reviewer pay |
-| Reviews | Hack Club's Ari, or **their own reviewers**: a **drag-and-drop pipeline** of the fraud check, 1st and 2nd pass and **custom stages** (checks or full reviews, optionally admins only), the 1st and 2nd pass always two different reviewers; claim cap; how long unsaved reviews are kept; **fraud flag** thresholds; or **another review platform**: paste or upload its API docs (Markdown) and Claude Haiku 5.5 works out the submit endpoint, field mapping, webhooks or polling, status mapping, env vars and next steps |
+| Reviews | Hack Club's Ari, or **their own reviewers**: a **drag-and-drop pipeline** of the fraud check, 1st and 2nd pass and **custom stages** (checks or full reviews, optionally admins only), the 1st and 2nd pass always two different reviewers; claim cap; how long unsaved reviews are kept; **fraud flag** thresholds; or **another review platform**: paste or upload its API docs (Markdown) and an AI model (Kimi K3.1 Pro by default) works out the submit endpoint, field mapping, webhooks or polling, status mapping, env vars and next steps |
 | Ship rules | Required / capped languages, source files, minimum hours, start date |
 | Ship form | **Extra questions** participants answer when shipping (short/long text, link, number, checkbox, dropdown), required or not, dragged into order |
 | Extras | Verified accounts only, open sign-ups, shop, Slack, Airtable |
@@ -108,7 +108,7 @@ Environment variables (Vercel project settings):
 | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET` | Hack Club Auth app; callback `https://<domain>/api/auth/callback` |
 | `NDA_API_BASE` | The Hack Club NDA service; until it's set nobody gets in (the check fails closed) |
 | `NDA_SIGN_URL` | Optional: where to sign the NDA |
-| `ANTHROPIC_API_KEY` | Optional: turns on the review-platform doc analyzer (Claude Haiku 5.5); limit per account with `PLATFORM_ANALYSES_PER_HOUR` (default 10) |
+| `LLM_API_KEY` (+ `LLM_BASE_URL`, `LLM_MODEL`) | Optional: turns on the review-platform doc analyzer. Any OpenAI-compatible endpoint; default NVIDIA's free Kimi K3.1 Pro (`https://integrate.api.nvidia.com/v1`, key from build.nvidia.com); limit per account with `PLATFORM_ANALYSES_PER_HOUR` (default 10) |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app; callback `https://<domain>/api/github/callback` |
 
 `BUILDER_PUBLIC_URL` defaults to the production domain and allowed hosts

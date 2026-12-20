@@ -86,7 +86,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-/** Paste or upload another review platform's docs; Claude Haiku maps them to our backend. */
+/** Paste or upload another review platform's docs; a model (Kimi K3.1 Pro by default) maps them to our backend. */
 export function PlatformPanel({ bp, update }: { bp: Blueprint; update: Update }) {
   const [docs, setDocs] = useState('')
   const [busy, setBusy] = useState(false)
@@ -111,7 +111,7 @@ export function PlatformPanel({ bp, update }: { bp: Blueprint; update: Update })
     <Card className="mb-6">
       <h3 className="font-semibold">Another review platform</h3>
       <p className="text-sm text-stone-500">
-        Paste or upload its API docs as Markdown. Claude Haiku reads them and works out how to send ships, how decisions
+        Paste or upload its API docs as Markdown. An AI model reads them and works out how to send ships, how decisions
         come back, and how its statuses map to yours. The plan goes into your repo as <code>docs/REVIEW_PLATFORM.md</code>; until
         it’s wired in, the backend reviews ships with the pipeline below.
       </p>

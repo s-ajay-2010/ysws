@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from forge import platform_docs
@@ -40,32 +40,28 @@ ANALYSIS = platform_docs.PlatformAnalysis(
 )
 
 
-class FakeMessages:
-    def __init__(self, sink, stop_reason="end_turn"):
-        self.sink = sink
-        self.stop_reason = stop_reason
+LLM = "https://llm.example.test/v1"
 
-    def parse(self, **kwargs):
-        self.sink.append(kwargs)
-        return SimpleNamespace(stop_reason=self.stop_reason, parsed_output=ANALYSIS)
+
+def _reply(content: str, status: int = 200):
+    return httpx.Response(
+        status,
+        json={"choices": [{"message": {"content": content}, "finish_reason": "stop"}]},
+    )
 
 
 @pytest.fixture
-def claude(settings, monkeypatch):
-    import anthropic
-
-    settings.ANTHROPIC_API_KEY = "test-key"  # noqa: S105
-    calls: list[dict] = []
-    state = {"stop_reason": "end_turn"}
-
-    def fake_client(**_kwargs):
-        return SimpleNamespace(messages=FakeMessages(calls, state["stop_reason"]))
-
-    monkeypatch.setattr(anthropic, "Anthropic", fake_client)
-    return SimpleNamespace(calls=calls, state=state)
+def llm(settings, respx_mock):
+    settings.LLM_BASE_URL = LLM
+    settings.LLM_API_KEY = "test-key"
+    settings.LLM_MODEL = "moonshotai/kimi-k3.1-pro"
+    route = respx_mock.post(f"{LLM}/chat/completions").mock(
+        return_value=_reply("```json\n" + ANALYSIS.model_dump_json() + "\n```")
+    )
+    return route
 
 
-def test_docs_are_analyzed_with_haiku_into_checked_json(client, claude):
+def test_docs_are_analyzed_into_checked_json(client, llm):
     response = _post(
         client,
         "/api/review-platform/analyze",
@@ -73,29 +69,45 @@ def test_docs_are_analyzed_with_haiku_into_checked_json(client, claude):
     )
     assert response.status_code == 200, response.json()
     data = response.json()
-    assert data["model"] == "claude-haiku-5-5"
+    assert data["model"] == "moonshotai/kimi-k3.1-pro"
     assert data["analysis"]["platform_name"] == "ShipCheck"
-    call = claude.calls[0]
-    assert call["model"] == "claude-haiku-5-5"
-    assert call["output_format"] is platform_docs.PlatformAnalysis
-    assert "extra.video" in call["system"]
-    assert "<platform_docs>" in call["messages"][0]["content"]
+    sent = json.loads(llm.calls[0].request.content)
+    assert llm.calls[0].request.headers["authorization"] == "Bearer test-key"
+    assert sent["model"] == "moonshotai/kimi-k3.1-pro"
+    assert sent["response_format"]["type"] == "json_schema"
+    assert "extra.video" in sent["messages"][0]["content"]
+    assert "<platform_docs>" in sent["messages"][1]["content"]
 
 
-def test_too_short_too_long_and_refused(client, claude, settings):
+def test_falls_back_to_plain_json_when_schemas_are_refused(client, llm):
+    llm.side_effect = [
+        httpx.Response(400, json={"error": "bad"}),
+        _reply(ANALYSIS.model_dump_json()),
+    ]
+    assert _post(client, "/api/review-platform/analyze", {"markdown": DOCS}).status_code == 200
+    assert json.loads(llm.calls[1].request.content)["response_format"] == {"type": "json_object"}
+
+
+def test_unusable_replies_and_rejected_keys(client, llm):
+    llm.return_value = _reply("Sorry, I can't help with that.")
+    bad = _post(client, "/api/review-platform/analyze", {"markdown": DOCS})
+    assert bad.status_code == 422 and bad.json()["code"] == "incomplete"
+    llm.return_value = httpx.Response(401, json={})
+    rejected = _post(client, "/api/review-platform/analyze", {"markdown": DOCS})
+    assert rejected.status_code == 503 and rejected.json()["code"] == "analysis_disabled"
+
+
+def test_too_short_and_too_long(client, llm):
     assert _post(client, "/api/review-platform/analyze", {"markdown": "hi"}).status_code == 400
     big = "x" * (platform_docs.MAX_DOC_CHARS + 1)
     assert _post(client, "/api/review-platform/analyze", {"markdown": big}).status_code in (
         400,
         413,
     )
-    claude.state["stop_reason"] = "refusal"
-    refused = _post(client, "/api/review-platform/analyze", {"markdown": DOCS})
-    assert refused.status_code == 422 and refused.json()["code"] == "refused"
 
 
 def test_off_without_a_key_and_needs_an_account(client, settings):
-    settings.ANTHROPIC_API_KEY = ""
+    settings.LLM_API_KEY = ""
     off = _post(client, "/api/review-platform/analyze", {"markdown": DOCS})
     assert off.status_code == 503 and off.json()["code"] == "analysis_disabled"
     from django.test import Client
@@ -104,7 +116,7 @@ def test_off_without_a_key_and_needs_an_account(client, settings):
     assert _post(anonymous, "/api/review-platform/analyze", {"markdown": DOCS}).status_code == 401
 
 
-def test_analyses_are_rate_limited(client, claude, settings):
+def test_analyses_are_rate_limited(client, llm, settings):
     settings.PLATFORM_ANALYSES_PER_HOUR = 2
     for _ in range(2):
         assert _post(client, "/api/review-platform/analyze", {"markdown": DOCS}).status_code == 200

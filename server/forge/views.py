@@ -491,7 +491,7 @@ def app_view(request, path: str = ""):
 @require_POST
 @account_required
 def analyze_platform_view(request):
-    """``{markdown, ship_fields?}`` -> the platform analysis (Claude Haiku)."""
+    """``{markdown, ship_fields?}`` -> the platform analysis (see forge/platform_docs.py)."""
     if len(request.body) > 450 * 1024:
         return _error("Those docs are too large. Keep the API reference parts.", 413, "too_long")
     try:
@@ -511,7 +511,7 @@ def analyze_platform_view(request):
         analysis = platform_docs.analyze(data["markdown"], keys)
     except platform_docs.AnalysisError as exc:
         return _error(exc.message, exc.status, exc.code)
-    return JsonResponse({"analysis": analysis, "model": platform_docs.MODEL})
+    return JsonResponse({"analysis": analysis, "model": platform_docs.model_name()})
 
 
 @require_GET
