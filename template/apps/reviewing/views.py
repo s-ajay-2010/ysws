@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import IsReviewer
 from apps.ledger.payouts import active_events
 from apps.reviewing import nda, services
-from apps.reviewing.models import ReviewPass, Stage
+from apps.reviewing.models import ReviewPass
 from apps.reviewing.serializers import ReviewPassDetailSerializer, ReviewPassSerializer
 
 NDA_REQUIRED = (
@@ -80,7 +80,10 @@ def config_view(request):
     return Response(
         {
             "require_nda": spec.reviews.require_nda,
-            "stages": [{"key": s, "label": Stage(s).label} for s in spec.reviews.stages],
+            "stages": [
+                {"key": s.key, "label": s.label, "kind": s.kind, "admins_only": s.admins_only}
+                for s in spec.reviews.stage_specs
+            ],
             "claim_minutes": spec.reviews.claim_minutes,
             "draft_minutes": spec.reviews.draft_minutes,
             "quality": {"enabled": q.enabled, "min": q.min, "max": q.max, "default": q.default},
@@ -106,7 +109,7 @@ def config_view(request):
 def queue_view(request):
     _own_only()
     stage = request.query_params.get("stage") or None
-    if stage and stage not in Stage.values:
+    if stage and stage not in settings.YSWS.reviews.stages:
         return Response(
             {"detail": "Unknown stage.", "code": "invalid"}, status=status.HTTP_400_BAD_REQUEST
         )

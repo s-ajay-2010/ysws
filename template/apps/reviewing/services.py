@@ -37,6 +37,11 @@ from apps.reviews.models import Review, ReviewStatus
 PASS_STAGES = (Stage.FIRST_PASS, Stage.SECOND_PASS)
 
 
+def review_stage_keys() -> tuple[str, ...]:
+    """Stages that approve with hours and a quality score."""
+    return settings.YSWS.reviews.keys_of_kind("review")
+
+
 @dataclass
 class PipelineError(Exception):
     code: str
@@ -93,6 +98,9 @@ def _conflicting_pass(review_pass: ReviewPass, reviewer) -> bool:
 def ineligible_reason(review_pass: ReviewPass, reviewer) -> str:
     if review_pass.project.user_id == reviewer.pk:
         return "You can't review your own project."
+    spec = settings.YSWS.reviews.stage(review_pass.stage)
+    if spec is not None and spec.admins_only and not getattr(reviewer, "is_admin_role", False):
+        return f"Only admins do the {spec.label.lower()}."
     if _conflicting_pass(review_pass, reviewer):
         return "You already reviewed this project in this round; a second reviewer must do it."
     return ""
@@ -115,7 +123,7 @@ def queue_for(reviewer, *, stage: str | None = None):
     )
     if stage:
         qs = qs.filter(stage=stage)
-    return [p for p in qs if p.reviewer_id == reviewer.pk or not _conflicting_pass(p, reviewer)]
+    return [p for p in qs if p.reviewer_id == reviewer.pk or not ineligible_reason(p, reviewer)]
 
 
 def _lock(pass_id: int) -> ReviewPass:
@@ -164,11 +172,15 @@ def _clean_decision(review_pass: ReviewPass, data: dict) -> tuple[str, int | Non
         raise PipelineError(
             "invalid", "decision must be approve, changes or reject.", 400, "decision"
         )
-    if review_pass.stage == Stage.FRAUD and decision == Decision.CHANGES:
+    is_check = review_pass.kind == "check"
+    if is_check and decision == Decision.CHANGES:
         raise PipelineError(
-            "invalid", "A fraud check clears (approve) or rejects.", 400, "decision"
+            "invalid",
+            f"A {review_pass.get_stage_display().lower()} clears (approve) or rejects.",
+            400,
+            "decision",
         )
-    if decision != Decision.APPROVE or review_pass.stage == Stage.FRAUD:
+    if decision != Decision.APPROVE or is_check:
         return decision, None, None
 
     logged = review_pass.project.total_seconds or 0
@@ -288,7 +300,7 @@ def _finish(
 
     if status == ReviewStatus.APPROVED:
         final = (
-            round_passes.filter(stage__in=PASS_STAGES, decision=Decision.APPROVE)
+            round_passes.filter(stage__in=review_stage_keys(), decision=Decision.APPROVE)
             .order_by("-decided_at", "-position")
             .first()
         )

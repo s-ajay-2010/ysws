@@ -288,3 +288,89 @@ def test_github_login_is_off_without_credentials(client, settings):  # noqa: F81
     settings.GITHUB_CLIENT_ID = ""
     assert client.get("/api/github/login").status_code == 503
     assert client.get("/api/config").json()["github_enabled"] is False
+
+
+# -- custom stages, ship fields, payout blocks, starter site ---------------------------
+
+
+def _custom_bp():
+    bp = _bp()
+    bp["reviews"] = {
+        "mode": "own",
+        "stages": [
+            "fraud",
+            "first_pass",
+            {"key": "demo_call", "label": "Demo call", "kind": "check", "admins_only": True},
+            "second_pass",
+        ],
+        "require_nda": False,
+    }
+    bp["ship_fields"] = [
+        {"key": "video", "label": "Demo video", "type": "url", "required": True},
+        {"key": "country", "label": "Country", "type": "select", "options": ["IN", "US"]},
+    ]
+    bp["payouts"] = {
+        "blocks": [
+            {"type": "bonus", "amount": 10, "label": "Launch bonus", "when": "first_ship"},
+            {"type": "quality"},
+            {"type": "cap", "max": 500},
+        ]
+    }
+    bp["frontend"] = {
+        "enabled": True,
+        "accent": "#2563eb",
+        "logo": "🚀",
+        "theme": "dark",
+        "hero_title": "Ship a game.|Get a console.",
+        "sections": {"shop": True, "wallet": False, "rules": True},
+    }
+    return bp
+
+
+def test_custom_choices_reach_ysws_json():
+    ysws, errors = to_ysws(_custom_bp())
+    assert errors == []
+    assert ysws["reviews"]["stages"][2]["key"] == "demo_call"
+    assert ysws["ship_fields"][0]["key"] == "video"
+    assert [b["type"] for b in ysws["payouts"]["blocks"]] == ["bonus", "quality", "cap"]
+    # Blocks decide which multipliers are on.
+    assert ysws["multipliers"]["quality"]["enabled"] is True
+    assert ysws["multipliers"]["first_ship"]["enabled"] is False
+    assert ysws["multipliers"]["events"] is False
+
+
+def test_bad_custom_choices_are_reported():
+    bp = _custom_bp()
+    bp["ship_fields"].append({"key": "Bad Key", "label": "x"})
+    bp["payouts"]["blocks"].append({"type": "teleport"})
+    bp["frontend"]["accent"] = "orange"
+    _, errors = to_ysws(bp)
+    text = " ".join(errors)
+    assert "ship_fields[2].key" in text and "payouts.blocks[3].type" in text
+    assert "frontend.accent" in text
+
+
+def test_starter_site_is_generated_with_its_settings():
+    bp = _custom_bp()
+    ysws, _ = to_ysws(bp)
+    files = render(bp, ysws)
+    assert {"site/index.html", "site/app.js", "site/app.css"} <= set(files)
+    index = files["site/index.html"].decode()
+    assert "<title>Pixel Forge</title>" in index
+    config = json.loads(index.split('id="site-config">')[1].split("</script>")[0])
+    assert config["accent"] == "#2563eb" and config["theme"] == "dark"
+    assert config["sections"] == {"shop": True, "wallet": False, "rules": True}
+    readme = files["README.md"].decode()
+    assert "Demo call" in readme and "Demo video (required)" in readme
+    assert "+10 Launch bonus → quality score → cap at 500" in readme
+
+    bp["frontend"]["enabled"] = False
+    assert "site/index.html" not in render(bp, to_ysws(bp)[0])
+
+
+def test_starter_config_cannot_break_out_of_its_script_tag():
+    bp = _custom_bp()
+    bp["frontend"]["hero_title"] = "</script><script>alert(1)</script>"
+    ysws, _ = to_ysws(bp)
+    index = render(bp, ysws)["site/index.html"].decode()
+    assert "</script><script>alert" not in index

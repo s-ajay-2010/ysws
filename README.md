@@ -11,11 +11,13 @@ the frontend.
 | Step | Choices |
 | --- | --- |
 | Program | Name, short id, tagline, track, Slack channel, contact email |
-| Payouts | Currency, rate per approved hour, hour cap; **quality score** multiplier (range and default), **first-ship bonus**, **streak bonus** (step and cap), **reviewer pay** per review |
+| Payouts | Currency, rate per approved hour, hour cap, **reviewer pay**; **payout blocks dragged into order**: quality score, first-ship bonus, streak bonus, events, flat bonuses (every ship or first only) and a cap, with a live “what a ship earns” preview |
 | Events | **Limited-time events**, each with its own multiplier for shipped hours and for reviewer pay |
-| Reviews | Hack Club's Ari, or **their own reviewers**: a **fraud check, 1st pass and 2nd pass in any order** (fraud optional; the 1st and 2nd pass are always two different reviewers), claim cap (minutes or hours; the panel also hands a claim back when its reviewer closes the tab), how long unsaved reviews are kept in the reviewer’s browser, **fraud flag** thresholds |
+| Reviews | Hack Club's Ari, or **their own reviewers**: a **drag-and-drop pipeline** of the fraud check, 1st and 2nd pass and **custom stages** (checks or full reviews, optionally admins only), the 1st and 2nd pass always two different reviewers; claim cap; how long unsaved reviews are kept; **fraud flag** thresholds |
 | Ship rules | Required / capped languages, source files, minimum hours, start date |
+| Ship form | **Extra questions** participants answer when shipping (short/long text, link, number, checkbox, dropdown), required or not, dragged into order |
 | Extras | Verified accounts only, open sign-ups, shop, Slack, Airtable |
+| Starter site | Optional **participant site** generated into the repo (`site/`, served at `/app/`): accent colour, logo, theme, headline, which sections show |
 | Create | Connect GitHub, pick the owner (them or an org) and repo name, create; or download a zip |
 
 Organizers sign in with Hack Club Auth (one builder account per person) and
@@ -44,7 +46,9 @@ site's backend it has:
 - **Fraud flags** at ship time: hours per day, hours per source file,
   untrusted Hackatime accounts, repositories shipped by someone else, checks
   that couldn't finish.
-- **Payout multipliers** (`apps/ledger/payouts.py`): quality × first ship ×
+- **Payout blocks** (`apps/ledger/payouts.py`), applied in the program's order
+  to the running amount (multipliers scale it, bonuses add, a cap clamps):
+  quality × first ship ×
   streak × running events, with the breakdown stored on each ledger row.
 - **Payout events** (`PayoutEvent`): seeded from `ysws.json` on migrate,
   managed at `/api/v1/admin/payout-events`, shown publicly at `/api/v1/payouts`.

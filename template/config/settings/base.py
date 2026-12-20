@@ -172,6 +172,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # its index.html is answered for every /app/ route by apps.web.api.spa.
 _SPA_DIST = BASE_DIR / "frontend" / "dist"
 STATICFILES_DIRS = [("app", _SPA_DIST)] if _SPA_DIST.is_dir() else []
+# The starter participant site the YSWS Builder generates (site/), served at
+# /app/ with its files under /static/site/.
+_SITE_DIR = BASE_DIR / "site"
+if _SITE_DIR.is_dir():
+    STATICFILES_DIRS.append(("site", _SITE_DIR))
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env.str("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 

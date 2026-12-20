@@ -33,11 +33,14 @@ from apps.hackatime.client import HackatimeError
 from apps.hackatime.models import HackatimeAccount
 from apps.ledger.models import LedgerEntry
 from apps.program.conf import live
+from apps.projects import fields as ship_fields
 from apps.shop.services import shop_is_open
 
 logger = logging.getLogger(__name__)
 
 SPA_INDEX = Path(settings.BASE_DIR) / "frontend" / "dist" / "index.html"
+# The starter site from the YSWS Builder wins when there's no React build.
+SITE_INDEX = Path(settings.BASE_DIR) / "site" / "index.html"
 
 
 def _program() -> dict:
@@ -69,6 +72,7 @@ def _rules() -> dict:
         "hackatime_start_date": (
             live.HACKATIME_START_DATE.isoformat() if live.HACKATIME_START_DATE else None
         ),
+        "ship_fields": ship_fields.public(),
     }
 
 
@@ -143,7 +147,9 @@ def hackatime_projects(request):
 def spa(request: HttpRequest, path: str = "") -> HttpResponse:
     """The React app. Every ``/app/...`` route gets the same page; the app routes."""
     try:
-        html = SPA_INDEX.read_text()
+        html = (
+            SPA_INDEX if SPA_INDEX.exists() or not SITE_INDEX.exists() else SITE_INDEX
+        ).read_text()
     except FileNotFoundError:
         return HttpResponse(
             "The React app isn't built. Run: cd frontend && npm install && npm run build",

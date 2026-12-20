@@ -1,14 +1,11 @@
 import {
-  ArrowDown,
-  ArrowUp,
-  Award,
   CalendarClock,
-  Flame,
+  ClipboardList,
+  LayoutTemplate,
   Gavel,
   Lock,
   MessageSquare,
   Plus,
-  Rocket,
   ShieldAlert,
   ShoppingBag,
   Sparkles,
@@ -17,7 +14,9 @@ import {
   UserCheck,
   Wallet,
 } from 'lucide-react'
-import { STAGE_LABELS, slugify, type Blueprint, type Stage } from './blueprint'
+import { STAGE_LABELS, keyFrom, slugify, stageKey, type Blueprint, type FieldType, type Frontend, type PayoutBlock, type ShipField, type StageEntry } from './blueprint'
+import { useState } from 'react'
+import { Palette, SortableList } from './dnd'
 import { Card, DurationInput, FeatureCard, Field, NumberInput, StepHeader, Tags, Text, Toggle, inputClass } from './ui'
 
 export type Update = (fn: (draft: Blueprint) => void) => void
@@ -56,9 +55,138 @@ export function ProgramStep({ bp, update }: Props) {
   )
 }
 
+const BLOCK_INFO: Record<string, { label: string; hint: string }> = {
+  quality: { label: 'Quality score', hint: 'Reviewers rate each ship; the score multiplies it.' },
+  first_ship: { label: 'First-ship bonus', hint: 'Multiplies a participant’s first approved project.' },
+  streak: { label: 'Streak bonus', hint: 'More for each approved ship in a row; a rejection resets it.' },
+  events: { label: 'Events', hint: 'Multipliers from limited-time events running at approval.' },
+  bonus: { label: 'Flat bonus', hint: 'Adds a fixed amount, on every ship or only a first one.' },
+  cap: { label: 'Payout cap', hint: 'No single ship pays more than this.' },
+}
+
+function newBlock(type: string): PayoutBlock {
+  if (type === 'bonus') return { type: 'bonus', amount: 10, label: 'Bonus', when: 'always' }
+  if (type === 'cap') return { type: 'cap', max: 500, label: 'Payout cap' }
+  return { type } as PayoutBlock
+}
+
+/** What a ship earns: the same steps, in the same order, as the backend. */
+function simulate(bp: Blueprint, s: { hours: number; quality: number; first: boolean; streak: number; event: number }) {
+  const m = bp.multipliers
+  const hours = bp.currency.max_hours ? Math.min(s.hours, bp.currency.max_hours) : s.hours
+  let amount = hours * bp.currency.per_hour
+  const steps: string[] = [`${hours} h × ${bp.currency.per_hour} = ${round(amount)}`]
+  for (const b of bp.payouts.blocks) {
+    if (b.type === 'quality') { amount *= s.quality; steps.push(`× ${s.quality} quality`) }
+    else if (b.type === 'first_ship' && s.first) { amount *= m.first_ship.multiplier; steps.push(`× ${m.first_ship.multiplier} first ship`) }
+    else if (b.type === 'streak' && s.streak > 0) { const f = Math.min(1 + m.streak.step * s.streak, m.streak.max); amount *= f; steps.push(`× ${round(f, 2)} streak`) }
+    else if (b.type === 'events' && s.event !== 1) { amount *= s.event; steps.push(`× ${s.event} event`) }
+    else if (b.type === 'bonus' && (b.when === 'always' || s.first)) { amount += b.amount; steps.push(`+ ${b.amount} ${b.label}`) }
+    else if (b.type === 'cap' && amount > b.max) { amount = b.max; steps.push(`capped at ${b.max}`) }
+  }
+  return { amount: Math.round(amount), steps }
+}
+const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d
+
+function PayoutBlocks({ bp, update }: Props) {
+  const m = bp.multipliers
+  const blocks = bp.payouts.blocks
+  const has = (t: string) => blocks.some((b) => b.type === t)
+  const [sim, setSim] = useState({ hours: 10, quality: 1.5, first: true, streak: 0, event: 1 })
+  const result = simulate(bp, sim)
+  const sym = bp.currency.symbol
+  const settings = (b: PayoutBlock, i: number) => {
+    const set = (patch: Partial<PayoutBlock>) => update((d) => void Object.assign(d.payouts.blocks[i], patch))
+    if (b.type === 'quality')
+      return (
+        <div className="grid grid-cols-3 gap-2">
+          <label className="grid gap-1 text-xs text-stone-500">min<NumberInput value={m.quality.min} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.quality.min = v ?? 0))} /></label>
+          <label className="grid gap-1 text-xs text-stone-500">max<NumberInput value={m.quality.max} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.quality.max = v ?? 1))} /></label>
+          <label className="grid gap-1 text-xs text-stone-500">default<NumberInput value={m.quality.default} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.quality.default = v ?? 1))} /></label>
+        </div>
+      )
+    if (b.type === 'first_ship')
+      return <label className="grid gap-1 text-xs text-stone-500">multiplier<NumberInput value={m.first_ship.multiplier} step={0.1} min={0} onChange={(v) => update((d) => void (d.multipliers.first_ship.multiplier = v ?? 1))} /></label>
+    if (b.type === 'streak')
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="grid gap-1 text-xs text-stone-500">added per ship<NumberInput value={m.streak.step} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.streak.step = v ?? 0))} /></label>
+          <label className="grid gap-1 text-xs text-stone-500">up to ×<NumberInput value={m.streak.max} step={0.1} min={1} onChange={(v) => update((d) => void (d.multipliers.streak.max = v ?? 1))} /></label>
+        </div>
+      )
+    if (b.type === 'events') return <p className="text-sm text-stone-500">Set up events in the next step.</p>
+    if (b.type === 'bonus')
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <input className={`${inputClass} col-span-2 py-1.5`} value={b.label} aria-label="Bonus name" onChange={(e) => set({ label: e.target.value })} />
+          <NumberInput value={b.amount} min={1} onChange={(v) => set({ amount: v ?? 1 })} suffix={sym} />
+          <select className={`${inputClass} py-1.5`} value={b.when} aria-label="When" onChange={(e) => set({ when: e.target.value as 'always' | 'first_ship' })}>
+            <option value="always">every ship</option>
+            <option value="first_ship">first ship only</option>
+          </select>
+        </div>
+      )
+    if (b.type === 'cap') return <NumberInput value={b.max} min={1} onChange={(v) => set({ max: v ?? 1 })} suffix={sym} />
+    return null
+  }
+  return (
+    <Card className="@container">
+      <h3 className="font-semibold">How a ship is paid</h3>
+      <p className="text-sm text-stone-500">
+        Approved hours × your rate, then each block below in order. Order matters: a bonus before a multiplier gets
+        multiplied too; a cap at the end limits everything above it.
+      </p>
+      <div className="mt-4">
+        <Palette
+          items={Object.entries(BLOCK_INFO).map(([id, info]) => ({
+            id,
+            label: info.label,
+            hint: info.hint,
+            disabled: !['bonus', 'cap'].includes(id) && has(id),
+          }))}
+          onAdd={(id) => update((d) => void d.payouts.blocks.push(newBlock(id)))}
+        />
+      </div>
+      <div className="mt-3 grid gap-6 @3xl:grid-cols-[1fr_16rem]">
+        <SortableList
+          items={blocks}
+          keyOf={(b, i) => `${b.type}-${i}`}
+          onChange={(next) => update((d) => void (d.payouts.blocks = next))}
+          onDropNew={(id, index) => update((d) => void d.payouts.blocks.splice(index, 0, newBlock(id)))}
+          empty="No blocks: ships pay approved hours × your rate."
+          render={(b, i) => (
+            <div className="grid gap-2 @lg:grid-cols-[10rem_1fr] @lg:items-center">
+              <div>
+                <p className="font-medium">{BLOCK_INFO[b.type].label}</p>
+                <p className="text-xs text-stone-500">{BLOCK_INFO[b.type].hint}</p>
+              </div>
+              {settings(b, i)}
+            </div>
+          )}
+        />
+        <div className="h-fit rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200">
+          <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">Try it</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <label>Hours<NumberInput value={sim.hours} min={0} onChange={(v) => setSim({ ...sim, hours: v ?? 0 })} /></label>
+            {has('quality') && <label>Quality<NumberInput value={sim.quality} step={0.05} min={0} onChange={(v) => setSim({ ...sim, quality: v ?? 1 })} /></label>}
+            {has('streak') && <label>Streak<NumberInput value={sim.streak} min={0} onChange={(v) => setSim({ ...sim, streak: v ?? 0 })} /></label>}
+            {has('events') && <label>Event ×<NumberInput value={sim.event} step={0.1} min={0} onChange={(v) => setSim({ ...sim, event: v ?? 1 })} /></label>}
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <Toggle checked={sim.first} label="First ship" onChange={(v) => setSim({ ...sim, first: v })} /> First ship
+          </label>
+          <p className="mt-3 text-3xl font-bold tabular-nums">{result.amount.toLocaleString()} <span className="text-base font-medium text-stone-500">{sym}</span></p>
+          <ul className="mt-1 space-y-0.5 text-xs text-stone-500">
+            {result.steps.map((step, i) => <li key={i}>{step}</li>)}
+          </ul>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 export function PayoutsStep({ bp, update }: Props) {
   const c = bp.currency
-  const m = bp.multipliers
   return (
     <>
       <StepHeader step={2} title="Currency & payouts">
@@ -80,48 +208,7 @@ export function PayoutsStep({ bp, update }: Props) {
         </Field>
       </Card>
       <div className="grid gap-4">
-        <FeatureCard
-          icon={<Award className="size-5" />}
-          title="Reviewer quality score"
-          text="Reviewers rate each ship; the score multiplies its payout."
-          on={m.quality.enabled}
-          onToggle={(v) => update((d) => void (d.multipliers.quality.enabled = v))}
-        >
-          <Field label="Lowest">
-            <NumberInput value={m.quality.min} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.quality.min = v ?? 0))} suffix="×" />
-          </Field>
-          <Field label="Highest">
-            <NumberInput value={m.quality.max} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.quality.max = v ?? 1))} suffix="×" />
-          </Field>
-          <Field label="Default">
-            <NumberInput value={m.quality.default} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.quality.default = v ?? 1))} suffix="×" />
-          </Field>
-        </FeatureCard>
-        <FeatureCard
-          icon={<Rocket className="size-5" />}
-          title="First-ship bonus"
-          text="Extra on a participant’s first approved project."
-          on={m.first_ship.enabled}
-          onToggle={(v) => update((d) => void (d.multipliers.first_ship.enabled = v))}
-        >
-          <Field label="Multiplier">
-            <NumberInput value={m.first_ship.multiplier} step={0.1} min={0} onChange={(v) => update((d) => void (d.multipliers.first_ship.multiplier = v ?? 1))} suffix="×" />
-          </Field>
-        </FeatureCard>
-        <FeatureCard
-          icon={<Flame className="size-5" />}
-          title="Streak bonus"
-          text="More for each approved ship in a row. A rejection resets it."
-          on={m.streak.enabled}
-          onToggle={(v) => update((d) => void (d.multipliers.streak.enabled = v))}
-        >
-          <Field label="Added per ship">
-            <NumberInput value={m.streak.step} step={0.05} min={0} onChange={(v) => update((d) => void (d.multipliers.streak.step = v ?? 0))} suffix="×" />
-          </Field>
-          <Field label="Up to">
-            <NumberInput value={m.streak.max} step={0.1} min={1} onChange={(v) => update((d) => void (d.multipliers.streak.max = v ?? 1))} suffix="×" />
-          </Field>
-        </FeatureCard>
+        <PayoutBlocks bp={bp} update={update} />
         <FeatureCard
           icon={<Wallet className="size-5" />}
           title="Pay reviewers"
@@ -147,7 +234,7 @@ function isoLocal(value: string): string {
 }
 
 export function EventsStep({ bp, update }: Props) {
-  const on = bp.multipliers.events
+  const on = bp.payouts.blocks.some((b) => b.type === 'events')
   const addEvent = () =>
     update((d) => {
       const start = new Date()
@@ -174,7 +261,13 @@ export function EventsStep({ bp, update }: Props) {
         title="Payout events"
         text="Turn on to let events multiply payouts while they run."
         on={on}
-        onToggle={(v) => update((d) => void (d.multipliers.events = v))}
+        onToggle={(v) =>
+          update((d) => {
+            d.multipliers.events = v
+            d.payouts.blocks = d.payouts.blocks.filter((b) => b.type !== 'events')
+            if (v) d.payouts.blocks.push({ type: 'events' })
+          })
+        }
       />
       {on && (
         <div className="mt-4 space-y-3">
@@ -232,17 +325,59 @@ export function EventsStep({ bp, update }: Props) {
   )
 }
 
+function newStage(id: string, existing: StageEntry[]): StageEntry {
+  if (id === 'fraud') return 'fraud'
+  const kind = id === 'custom_check' ? 'check' : 'review'
+  const taken = new Set(existing.map(stageKey))
+  let n = 1
+  while (taken.has(`${kind}_${n}`)) n++
+  return { key: `${kind}_${n}`, label: kind === 'check' ? 'Demo call' : 'Final review', kind, admins_only: false }
+}
+
+function StageRow({ stage, index, onChange }: { stage: StageEntry; index: number; onChange: (s: StageEntry) => void }) {
+  const badge = (kind: string) => (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${kind === 'check' ? 'bg-red-50 text-red-700' : 'bg-sky-100 text-sky-800'}`}>{kind}</span>
+  )
+  if (typeof stage === 'string') {
+    return (
+      <div className="flex items-center gap-3 py-1">
+        <span className="grid size-7 place-items-center rounded-full bg-stone-100 text-sm font-bold">{index + 1}</span>
+        <span className="font-medium">{STAGE_LABELS[stage]}</span>
+        {badge(stage === 'fraud' ? 'check' : 'review')}
+        {stage !== 'fraud' && <span className="text-xs text-stone-400">required</span>}
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="grid size-7 place-items-center rounded-full bg-stone-100 text-sm font-bold">{index + 1}</span>
+      <input
+        className={`${inputClass} w-48 py-1.5`}
+        value={stage.label}
+        aria-label="Stage name"
+        onChange={(e) => onChange({ ...stage, label: e.target.value })}
+      />
+      <select
+        className={`${inputClass.replace('w-full', 'w-28')} py-1.5`}
+        value={stage.kind}
+        aria-label="Stage kind"
+        onChange={(e) => onChange({ ...stage, kind: e.target.value as 'check' | 'review' })}
+      >
+        <option value="check">check</option>
+        <option value="review">review</option>
+      </select>
+      <label className="flex items-center gap-2 text-sm">
+        <Toggle checked={stage.admins_only} label="Admins only" onChange={(v) => onChange({ ...stage, admins_only: v })} />
+        Admins only
+      </label>
+    </div>
+  )
+}
+
 export function ReviewsStep({ bp, update }: Props) {
   const own = bp.reviews.mode === 'own'
   const stages = bp.reviews.stages
-  const hasFraud = stages.includes('fraud')
-  const move = (i: number, by: number) =>
-    update((d) => {
-      const s = d.reviews.stages
-      const j = i + by
-      if (j < 0 || j >= s.length) return
-      ;[s[i], s[j]] = [s[j], s[i]]
-    })
+  const hasFraud = stages.some((st) => stageKey(st) === 'fraud')
   const f = bp.fraud
   return (
     <>
@@ -272,43 +407,32 @@ export function ReviewsStep({ bp, update }: Props) {
       {own && (
         <>
           <Card className="mb-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold">Review order</h3>
-                <p className="text-sm text-stone-500">
-                  Every ship goes through these in order. The 1st and 2nd pass are always two different reviewers.
-                </p>
-              </div>
-              <label className="flex items-center gap-3 text-sm font-medium">
-                <Toggle
-                  checked={hasFraud}
-                  label="Fraud check stage"
-                  onChange={(v) =>
-                    update((d) => {
-                      d.reviews.stages = v ? (['fraud', ...d.reviews.stages.filter((s) => s !== 'fraud')] as Stage[]) : d.reviews.stages.filter((s) => s !== 'fraud')
-                    })
-                  }
-                />
-                Fraud check stage
-              </label>
+            <h3 className="font-semibold">Review pipeline</h3>
+            <p className="text-sm text-stone-500">
+              Drag stages into the order every ship goes through. A <b>check</b> clears or rejects; a <b>review</b> approves
+              with hours and a quality score, asks for changes or rejects. The 1st and 2nd pass are always two different
+              reviewers.
+            </p>
+            <div className="mt-4">
+              <Palette
+                items={[
+                  { id: 'fraud', label: 'Fraud check', hint: 'Look for faked hours before anyone reviews.', disabled: hasFraud },
+                  { id: 'custom_check', label: 'Custom check', hint: 'A yes/no gate, e.g. a demo call or an admin sign-off.' },
+                  { id: 'custom_review', label: 'Custom review', hint: 'Another full review, e.g. a final look by a lead.' },
+                ]}
+                onAdd={(id) => update((d) => void d.reviews.stages.push(newStage(id, d.reviews.stages)))}
+              />
             </div>
-            <ol className="mt-5 flex flex-col gap-2 @2xl:flex-row @2xl:items-center">
-              {stages.map((stage, i) => (
-                <li key={stage} className="flex items-center gap-2 @2xl:contents">
-                  <div className={`flex flex-1 items-center gap-3 rounded-2xl p-3 ring-1 ${stage === 'fraud' ? 'bg-red-50 ring-red-200' : 'bg-stone-50 ring-stone-200'}`}>
-                    <span className="grid size-7 place-items-center rounded-full bg-surface text-sm font-bold ring-1 ring-stone-200">{i + 1}</span>
-                    <span className="flex-1 font-medium whitespace-nowrap">{STAGE_LABELS[stage]}</span>
-                    <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} earlier`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg p-1 text-stone-400 hover:bg-surface hover:text-stone-800 disabled:opacity-30">
-                      <ArrowUp className="size-4" />
-                    </button>
-                    <button type="button" aria-label={`Move ${STAGE_LABELS[stage]} later`} disabled={i === stages.length - 1} onClick={() => move(i, 1)} className="rounded-lg p-1 text-stone-400 hover:bg-surface hover:text-stone-800 disabled:opacity-30">
-                      <ArrowDown className="size-4" />
-                    </button>
-                  </div>
-                  {i < stages.length - 1 && <span className="hidden text-stone-300 @2xl:block">→</span>}
-                </li>
-              ))}
-            </ol>
+            <div className="mt-3">
+              <SortableList
+                items={stages}
+                keyOf={(st) => stageKey(st)}
+                removable={(st) => !['first_pass', 'second_pass'].includes(stageKey(st))}
+                onChange={(next) => update((d) => void (d.reviews.stages = next))}
+                onDropNew={(id, index) => update((d) => void d.reviews.stages.splice(index, 0, newStage(id, d.reviews.stages)))}
+                render={(st, i) => <StageRow stage={st} index={i} onChange={(next) => update((d) => void (d.reviews.stages[i] = next))} />}
+              />
+            </div>
             <div className="mt-5 grid gap-4 @xl:grid-cols-2">
               <Field label="A claim lasts at most" hint="Closing the review tab hands it back at once; this caps it otherwise (at least 5 minutes).">
                 <DurationInput minutes={bp.reviews.claim_minutes} min={5} onChange={(v) => update((d) => void (d.reviews.claim_minutes = v))} />
@@ -410,7 +534,7 @@ export function RulesStep({ bp, update }: Props) {
 export function FeaturesStep({ bp, update }: Props) {
   return (
     <>
-      <StepHeader step={6} title="Sign-in & extras">
+      <StepHeader step={7} title="Sign-in & extras">
         Who can take part, and the optional parts of the backend.
       </StepHeader>
       <div className="grid gap-4">
@@ -424,11 +548,147 @@ export function FeaturesStep({ bp, update }: Props) {
   )
 }
 
+const FIELD_TYPES: { id: FieldType; label: string }[] = [
+  { id: 'text', label: 'Short text' },
+  { id: 'long_text', label: 'Long text' },
+  { id: 'url', label: 'Link' },
+  { id: 'number', label: 'Number' },
+  { id: 'checkbox', label: 'Checkbox' },
+  { id: 'select', label: 'Dropdown' },
+]
+
+function newField(type: string, existing: ShipField[]): ShipField {
+  const label = { text: 'Your question', long_text: 'Tell us more', url: 'Demo video', number: 'Team size', checkbox: 'I agree to the rules', select: 'Pick one' }[type] ?? 'Question'
+  let key = keyFrom(label)
+  const taken = new Set(existing.map((f) => f.key))
+  for (let n = 2; taken.has(key); n++) key = `${keyFrom(label)}_${n}`
+  return { key, label, type: type as FieldType, required: false, help: '', options: type === 'select' ? ['Option A', 'Option B'] : [] }
+}
+
+export function ShipFormStep({ bp, update }: Props) {
+  const fields = bp.ship_fields
+  return (
+    <>
+      <StepHeader step={6} title="Ship form">
+        Extra questions participants answer when they ship, on top of the name, description, repo and demo. Required ones
+        must be answered before a project can ship. Reviewers see the answers.
+      </StepHeader>
+      <Card className="@container">
+        <Palette items={FIELD_TYPES.map((t) => ({ id: t.id, label: t.label }))} onAdd={(id) => update((d) => void d.ship_fields.push(newField(id, d.ship_fields)))} />
+        <div className="mt-3">
+          <SortableList
+            items={fields}
+            keyOf={(f) => f.key}
+            onChange={(next) => update((d) => void (d.ship_fields = next))}
+            onDropNew={(id, index) => update((d) => void d.ship_fields.splice(index, 0, newField(id, d.ship_fields)))}
+            empty="No extra questions. Drag a field type here to add one."
+            render={(f, i) => {
+              const set = (patch: Partial<ShipField>) => update((d) => void Object.assign(d.ship_fields[i], patch))
+              return (
+                <div className="grid gap-2">
+                  <div className="grid gap-2 @lg:grid-cols-[1fr_9rem_auto] @lg:items-center">
+                    <input className={`${inputClass} py-1.5`} value={f.label} aria-label="Question" onChange={(e) => set({ label: e.target.value })} />
+                    <select className={`${inputClass} py-1.5`} value={f.type} aria-label="Answer type" onChange={(e) => set({ type: e.target.value as FieldType, options: e.target.value === 'select' && !f.options.length ? ['Option A', 'Option B'] : f.options })}>
+                      {FIELD_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
+                    <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+                      <Toggle checked={f.required} label="Required" onChange={(v) => set({ required: v })} /> Required
+                    </label>
+                  </div>
+                  <input className={`${inputClass} py-1.5 text-sm`} value={f.help} placeholder="Help text (optional)" aria-label="Help text" onChange={(e) => set({ help: e.target.value })} />
+                  {f.type === 'select' && <Tags value={f.options} placeholder="Add choices" onChange={(v) => set({ options: v })} />}
+                  <p className="font-mono text-xs text-stone-400">
+                    key: <input className="w-48 bg-transparent font-mono outline-none" value={f.key} aria-label="Field key" onChange={(e) => set({ key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 31) })} />
+                  </p>
+                </div>
+              )
+            }}
+          />
+        </div>
+      </Card>
+    </>
+  )
+}
+
+export function SiteStep({ bp, update }: Props) {
+  const fe = bp.frontend
+  const set = (patch: Partial<Frontend>) => update((d) => void Object.assign(d.frontend, patch))
+  const [first, ...rest] = (fe.hero_title || '').split('|')
+  const dark = fe.theme === 'dark'
+  return (
+    <>
+      <StepHeader step={8} title="Starter site">
+        A simple participant site generated next to your backend and served at <code>/app/</code>: sign in, projects with
+        your ship form, Hackatime, shipping, the shop and a wallet. Plain HTML and JavaScript, so you can restyle it or
+        replace it later.
+      </StepHeader>
+      <FeatureCard icon={<LayoutTemplate className="size-5" />} title="Generate a starter site" text="Turn off if you’ll build the frontend yourself from the start." on={fe.enabled} onToggle={(v) => set({ enabled: v })} />
+      {fe.enabled && (
+        <div className="@container mt-4">
+        <div className="grid gap-6 @3xl:grid-cols-[1fr_20rem]">
+          <Card className="grid gap-4 @xl:grid-cols-2">
+            <Field label="Accent colour">
+              <div className="flex gap-2">
+                <input type="color" className="h-10 w-14 cursor-pointer rounded-lg bg-transparent" value={fe.accent} onChange={(e) => set({ accent: e.target.value })} aria-label="Accent colour" />
+                <Text value={fe.accent} onChange={(v) => set({ accent: v })} />
+              </div>
+            </Field>
+            <Field label="Logo" hint="A letter or an emoji. Empty: your program’s first letter.">
+              <Text value={fe.logo} placeholder={(bp.program.name || 'Y').slice(0, 1)} onChange={(v) => set({ logo: [...v].slice(0, 2).join('') })} />
+            </Field>
+            <Field label="Theme">
+              <select className={inputClass} value={fe.theme} onChange={(e) => set({ theme: e.target.value as Frontend['theme'] })}>
+                <option value="auto">Follow the visitor’s system</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </Field>
+            <Field label="Headline" hint="Put | where the coloured second line starts.">
+              <Text value={fe.hero_title} onChange={(v) => set({ hero_title: v })} />
+            </Field>
+            <div className="@xl:col-span-2">
+              <Field label="Intro" hint="Empty: your tagline.">
+                <Text value={fe.hero_text} placeholder={bp.program.tagline} onChange={(v) => set({ hero_text: v })} />
+              </Field>
+            </div>
+            <div className="flex flex-wrap gap-5 @xl:col-span-2">
+              {(['rules', 'shop', 'wallet'] as const).map((k) => (
+                <label key={k} className="flex items-center gap-2 text-sm font-medium capitalize">
+                  <Toggle checked={fe.sections[k]} label={k} onChange={(v) => update((d) => void (d.frontend.sections[k] = v))} />
+                  {k === 'rules' ? 'How it works' : k}
+                </label>
+              ))}
+            </div>
+          </Card>
+          <div className={`h-fit overflow-hidden rounded-2xl ring-1 ring-stone-200 ${dark ? 'bg-[#0c0a09] text-[#fafaf9]' : 'bg-[#fafaf9] text-[#1c1917]'}`}>
+            <div className="flex items-center gap-2 px-4 py-3 text-sm font-bold">
+              <span className="grid size-6 place-items-center rounded-md text-xs text-white" style={{ background: fe.accent }}>{fe.logo || (bp.program.name || 'Y').slice(0, 1)}</span>
+              {bp.program.name || 'Your program'}
+              <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] text-white" style={{ background: fe.accent }}>Sign in</span>
+            </div>
+            <div className="px-4 pt-6 pb-8">
+              <p className="text-2xl leading-tight font-extrabold">
+                {first}
+                {rest.length > 0 && (<><br /><span style={{ color: fe.accent }}>{rest.join(' ')}</span></>)}
+              </p>
+              <p className="mt-2 text-xs opacity-60">{fe.hero_text || bp.program.tagline}</p>
+              <span className="mt-4 inline-block rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: fe.accent }}>Sign in with Hack Club</span>
+            </div>
+          </div>
+        </div>
+        </div>
+      )}
+    </>
+  )
+}
+
 export const STEPS = [
   { key: 'program', label: 'Program', icon: Sparkles, Component: ProgramStep },
   { key: 'payouts', label: 'Payouts', icon: Wallet, Component: PayoutsStep },
   { key: 'events', label: 'Events', icon: CalendarClock, Component: EventsStep },
   { key: 'reviews', label: 'Reviews', icon: Gavel, Component: ReviewsStep },
   { key: 'rules', label: 'Ship rules', icon: ShieldAlert, Component: RulesStep },
+  { key: 'ship_form', label: 'Ship form', icon: ClipboardList, Component: ShipFormStep },
   { key: 'features', label: 'Extras', icon: Plus, Component: FeaturesStep },
+  { key: 'site', label: 'Starter site', icon: LayoutTemplate, Component: SiteStep },
 ] as const

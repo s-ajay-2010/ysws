@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import io
 import json
 import zipfile
@@ -115,7 +116,12 @@ def readme(blueprint: dict, ysws: dict) -> str:
         + ".",
     ]
     if rv["mode"] == "own":
-        order = " → ".join(stage_names[s] for s in rv["stages"])
+        order = " → ".join(
+            stage_names.get(st, st)
+            if isinstance(st, str)
+            else str(st.get("label") or st.get("key"))
+            for st in rv["stages"]
+        )
         lines += [
             f"- **Reviews:** your own team, in this order: {order}. The first and second",
             "  pass are always two different reviewers. Reviewers work in the built-in",
@@ -149,6 +155,39 @@ def readme(blueprint: dict, ysws: dict) -> str:
         + (f" ({len(bp['events'])} planned)" if m["events"] and bp["events"] else ""),
         "- **Only verified Hack Club accounts ship:** "
         + _yes(bp["signin"]["require_verification"]),
+        "- **Payout order:** "
+        + (
+            " → ".join(
+                {
+                    "quality": "quality score",
+                    "first_ship": "first-ship bonus",
+                    "streak": "streak",
+                    "events": "events",
+                }.get(b.get("type"), "")
+                or (
+                    f"+{b.get('amount')} {b.get('label') or 'bonus'}"
+                    if b.get("type") == "bonus"
+                    else f"cap at {b.get('max')}"
+                )
+                for b in (bp["payouts"].get("blocks") or [])
+            )
+            or "base rate only"
+        )
+        + " (each step applies to the running amount, in this order).",
+        "- **Ship questions:** "
+        + (
+            ", ".join(
+                f["label"] + (" (required)" if f.get("required") else "") for f in bp["ship_fields"]
+            )
+            or "none"
+        )
+        + ".",
+        "- **Starter site:** "
+        + (
+            "a participant site in `site/`, served at `/app/`."
+            if bp["frontend"].get("enabled")
+            else "none (build your own frontend on the API)."
+        ),
         f"- **Shop:** {_yes(bp['modules']['shop'])} · **Slack:** {_yes(bp['modules']['slack'])}"
         f" · **Airtable:** {_yes(bp['modules']['airtable'])}",
         "",
@@ -203,7 +242,42 @@ def render(blueprint: dict, ysws: dict) -> dict[str, bytes]:
     files["ysws.json"] = (json.dumps(ysws, indent=2) + "\n").encode()
     files[".gitignore"] = GITIGNORE.encode()
     files[".github/workflows/ci.yml"] = CI.encode()
+    fe = merged(blueprint)["frontend"]
+    if fe.get("enabled"):
+        files.update(starter_files(blueprint))
     return files
+
+
+STARTER = Path(__file__).parent / "starter"
+
+
+def starter_files(blueprint: dict) -> dict[str, bytes]:
+    """The starter participant site, its settings baked into index.html."""
+    bp = merged(blueprint)
+    fe = bp["frontend"]
+    sections = fe.get("sections") or {}
+    config = {
+        "accent": fe["accent"],
+        "logo": fe.get("logo") or "",
+        "theme": fe["theme"],
+        "hero_title": fe.get("hero_title") or "",
+        "hero_text": fe.get("hero_text") or "",
+        "sections": {
+            "shop": bool(sections.get("shop")) and bool(bp["modules"]["shop"]),
+            "wallet": bool(sections.get("wallet", True)),
+            "rules": bool(sections.get("rules", True)),
+        },
+    }
+    # "</" can't close the script tag; HTML-escape the title.
+    config_json = json.dumps(config, indent=2).replace("</", "<\\/")
+    title = html.escape(bp["program"]["name"] or "YSWS")
+    index = (STARTER / "index.html").read_text()
+    index = index.replace("{{TITLE}}", title).replace("{{CONFIG}}", config_json)
+    return {
+        "site/index.html": index.encode(),
+        "site/app.js": (STARTER / "app.js").read_bytes(),
+        "site/app.css": (STARTER / "app.css").read_bytes(),
+    }
 
 
 def as_zip(files: dict[str, bytes], folder: str) -> bytes:

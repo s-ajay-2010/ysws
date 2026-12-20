@@ -21,12 +21,68 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 STAGES = ("fraud", "first_pass", "second_pass")
 PASS_STAGES = ("first_pass", "second_pass")
+# Built-in stages: (label, kind). A "check" clears or rejects; a "review"
+# approves (with hours and quality score), asks for changes or rejects.
+BUILTIN_STAGES = {
+    "fraud": ("Fraud check", "check"),
+    "first_pass": ("First pass", "review"),
+    "second_pass": ("Second pass", "review"),
+}
+STAGE_KINDS = ("check", "review")
+MAX_STAGES = 8
+FIELD_TYPES = ("text", "long_text", "url", "number", "checkbox", "select")
+MAX_FIELDS = 20
+BLOCK_TYPES = ("quality", "first_ship", "streak", "events", "bonus", "cap")
+DEFAULT_BLOCKS = (
+    {"type": "quality"},
+    {"type": "first_ship"},
+    {"type": "streak"},
+    {"type": "events"},
+)
+_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
+
+
+@dataclass(frozen=True, slots=True)
+class StageSpec:
+    key: str
+    label: str
+    kind: str = "review"  # check | review
+    admins_only: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ShipField:
+    """An extra question participants answer when they ship."""
+
+    key: str
+    label: str
+    type: str = "text"
+    required: bool = False
+    help: str = ""
+    options: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PayoutBlock:
+    """One step of a ship payout, applied in order to the running amount.
+
+    quality / first_ship / streak / events multiply (using ``multipliers``);
+    bonus adds ``amount`` (on every ship, or only a first ship); cap clamps to
+    ``max``.
+    """
+
+    type: str
+    amount: int = 0
+    max: int = 0
+    label: str = ""
+    when: str = "always"  # bonus: always | first_ship
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +127,7 @@ class EventSpec:
 class Reviews:
     mode: str = "ari"  # ari | own
     stages: tuple[str, ...] = STAGES
+    stage_specs: tuple[StageSpec, ...] = tuple(StageSpec(k, *BUILTIN_STAGES[k]) for k in STAGES)
     # How long a claim holds before anyone may take it (the cap; the panel
     # also releases a claim as soon as its reviewer closes the tab).
     claim_minutes: int = 60
@@ -79,6 +136,12 @@ class Reviews:
     draft_minutes: int = 24 * 60
     # Reviewers must have signed the current Hack Club NDA (NDA_API_BASE).
     require_nda: bool = False
+
+    def stage(self, key: str) -> StageSpec | None:
+        return next((s for s in self.stage_specs if s.key == key), None)
+
+    def keys_of_kind(self, kind: str) -> tuple[str, ...]:
+        return tuple(s.key for s in self.stage_specs if s.kind == kind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +173,8 @@ class Spec:
     events: tuple[EventSpec, ...] = ()
     fraud: Fraud = field(default_factory=Fraud)
     modules: Modules = field(default_factory=Modules)
+    ship_fields: tuple[ShipField, ...] = ()
+    payout_blocks: tuple[PayoutBlock, ...] = tuple(PayoutBlock(**b) for b in DEFAULT_BLOCKS)
     env: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -167,6 +232,161 @@ def _when(errors, where, value) -> dt.datetime | None:
     return parsed
 
 
+def _text(value, limit: int) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def _parse_stages(errors, raw) -> list[StageSpec]:
+    if not isinstance(raw, list) or not raw:
+        errors.append("reviews.stages: must be a non-empty list")
+        raw = list(STAGES)
+    if len(raw) > MAX_STAGES:
+        errors.append(f"reviews.stages: at most {MAX_STAGES} stages")
+    out: list[StageSpec] = []
+    for i, item in enumerate(raw[:MAX_STAGES]):
+        where = f"reviews.stages[{i}]"
+        if isinstance(item, str):
+            if item not in BUILTIN_STAGES:
+                errors.append(f"reviews.stages: unknown stage(s) {item}")
+                continue
+            out.append(StageSpec(item, *BUILTIN_STAGES[item]))
+            continue
+        if not isinstance(item, dict):
+            errors.append(f"{where}: must be a stage name or an object")
+            continue
+        key = str(item.get("key") or "")
+        if key in BUILTIN_STAGES:
+            label, kind = BUILTIN_STAGES[key]
+            out.append(StageSpec(key, _text(item.get("label"), 40) or label, kind))
+            continue
+        if not _KEY_RE.match(key):
+            errors.append(f"{where}.key: lower-case letters, digits and _ (2-31 chars)")
+            continue
+        label = _text(item.get("label"), 40)
+        if not label:
+            errors.append(f"{where}.label: give the stage a name")
+        kind = item.get("kind", "review")
+        if kind not in STAGE_KINDS:
+            errors.append(f"{where}.kind: must be 'check' or 'review'")
+            kind = "review"
+        admins_only = _bool(errors, f"{where}.admins_only", item.get("admins_only"), False)
+        out.append(StageSpec(key, label or key, kind, admins_only))
+    keys = [st.key for st in out]
+    if len(set(keys)) != len(keys):
+        errors.append("reviews.stages: must be a list without repeats")
+    return out
+
+
+def _parse_fields(errors, raw) -> tuple[ShipField, ...]:
+    if not isinstance(raw, list):
+        errors.append("ship_fields: must be a list")
+        return ()
+    if len(raw) > MAX_FIELDS:
+        errors.append(f"ship_fields: at most {MAX_FIELDS} fields")
+    out: list[ShipField] = []
+    for i, item in enumerate(raw[:MAX_FIELDS]):
+        where = f"ship_fields[{i}]"
+        if not isinstance(item, dict):
+            errors.append(f"{where}: must be an object")
+            continue
+        key = str(item.get("key") or "")
+        if not _KEY_RE.match(key):
+            errors.append(f"{where}.key: lower-case letters, digits and _ (2-31 chars)")
+            continue
+        label = _text(item.get("label"), 80)
+        if not label:
+            errors.append(f"{where}.label: give the field a question")
+        ftype = item.get("type", "text")
+        if ftype not in FIELD_TYPES:
+            errors.append(f"{where}.type: one of {', '.join(FIELD_TYPES)}")
+            ftype = "text"
+        options: tuple[str, ...] = ()
+        if ftype == "select":
+            raw_options = item.get("options") or []
+            if not isinstance(raw_options, list):
+                raw_options = []
+            options = tuple(dict.fromkeys(_text(o, 80) for o in raw_options if _text(o, 80)))
+            if not 1 <= len(options) <= 30:
+                errors.append(f"{where}.options: a dropdown needs 1 to 30 choices")
+        out.append(
+            ShipField(
+                key=key,
+                label=label or key,
+                type=ftype,
+                required=_bool(errors, f"{where}.required", item.get("required"), False),
+                help=_text(item.get("help"), 200),
+                options=options,
+            )
+        )
+    keys = [f.key for f in out]
+    if len(set(keys)) != len(keys):
+        errors.append("ship_fields: two fields share a key")
+    return tuple(out)
+
+
+def _parse_blocks(errors, raw) -> tuple[PayoutBlock, ...]:
+    if not isinstance(raw, list):
+        errors.append("payouts.blocks: must be a list")
+        raw = list(DEFAULT_BLOCKS)
+    if len(raw) > 20:
+        errors.append("payouts.blocks: at most 20 blocks")
+    out: list[PayoutBlock] = []
+    seen: set[str] = set()
+    for i, item in enumerate(raw[:20]):
+        where = f"payouts.blocks[{i}]"
+        btype = item.get("type") if isinstance(item, dict) else None
+        if btype not in BLOCK_TYPES:
+            errors.append(f"{where}.type: one of {', '.join(BLOCK_TYPES)}")
+            continue
+        if btype in ("quality", "first_ship", "streak", "events"):
+            if btype in seen:
+                errors.append(f"{where}: {btype} can only appear once")
+            seen.add(btype)
+            out.append(PayoutBlock(btype))
+        elif (
+            btype in ("bonus", "cap") and item.get("amount" if btype == "bonus" else "max") is None
+        ):
+            errors.append(f"{where}.{'amount' if btype == 'bonus' else 'max'}: must be at least 1")
+        elif btype == "bonus":
+            when = item.get("when", "always")
+            if when not in ("always", "first_ship"):
+                errors.append(f"{where}.when: 'always' or 'first_ship'")
+                when = "always"
+            out.append(
+                PayoutBlock(
+                    "bonus",
+                    amount=_num(
+                        errors,
+                        f"{where}.amount",
+                        item.get("amount"),
+                        0,
+                        lo=1,
+                        hi=100_000,
+                        integer=True,
+                    ),
+                    label=_text(item.get("label"), 60) or "Bonus",
+                    when=when,
+                )
+            )
+        else:
+            out.append(
+                PayoutBlock(
+                    "cap",
+                    max=_num(
+                        errors,
+                        f"{where}.max",
+                        item.get("max"),
+                        0,
+                        lo=1,
+                        hi=10_000_000,
+                        integer=True,
+                    ),
+                    label=_text(item.get("label"), 60) or "Payout cap",
+                )
+            )
+    return tuple(out)
+
+
 def parse_spec(data: dict[str, Any]) -> Spec:
     """Validate a decoded ``ysws.json``; raises ``SpecError`` listing every problem."""
     errors: list[str] = []
@@ -178,19 +398,14 @@ def parse_spec(data: dict[str, Any]) -> Spec:
     if mode not in ("ari", "own"):
         errors.append("reviews.mode: must be 'ari' or 'own'")
         mode = "ari"
-    stages = r.get("stages", list(STAGES))
-    if not isinstance(stages, list) or len(set(stages)) != len(stages):
-        errors.append("reviews.stages: must be a list without repeats")
-        stages = list(STAGES)
-    unknown = [s for s in stages if s not in STAGES]
-    if unknown:
-        errors.append(f"reviews.stages: unknown stage(s) {', '.join(map(str, unknown))}")
-        stages = [s for s in stages if s in STAGES]
-    if mode == "own" and not all(s in stages for s in PASS_STAGES):
+    stage_specs = _parse_stages(errors, r.get("stages", list(STAGES)))
+    stages = [st.key for st in stage_specs]
+    if mode == "own" and not all(k in stages for k in PASS_STAGES):
         errors.append("reviews.stages: own reviews need both first_pass and second_pass")
     reviews = Reviews(
         mode=mode,
         stages=tuple(stages),
+        stage_specs=tuple(stage_specs),
         claim_minutes=_num(
             errors,
             "reviews.claim_minutes",
@@ -323,6 +538,10 @@ def parse_spec(data: dict[str, Any]) -> Spec:
         airtable=_bool(errors, "modules.airtable", mo.get("airtable"), False),
     )
 
+    ship_fields = _parse_fields(errors, data.get("ship_fields") or [])
+    payouts = _section(errors, data, "payouts")
+    payout_blocks = _parse_blocks(errors, payouts.get("blocks", list(DEFAULT_BLOCKS)))
+
     env = _section(errors, data, "env")
     clean_env: dict[str, str] = {}
     for key, value in env.items():
@@ -344,6 +563,8 @@ def parse_spec(data: dict[str, Any]) -> Spec:
         events=tuple(events),
         fraud=fraud,
         modules=modules,
+        ship_fields=ship_fields,
+        payout_blocks=payout_blocks,
         env=clean_env,
     )
 

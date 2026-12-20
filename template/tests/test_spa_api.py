@@ -120,8 +120,18 @@ def test_spa_shell_is_served_for_every_app_route(client, tmp_path, monkeypatch):
 
 def test_spa_shell_explains_a_missing_build(client, tmp_path, monkeypatch):
     monkeypatch.setattr("apps.web.api.SPA_INDEX", tmp_path / "missing.html")
+    monkeypatch.setattr("apps.web.api.SITE_INDEX", tmp_path / "missing-site.html")
     response = client.get("/app/")
     assert response.status_code == 503 and b"npm run build" in response.content
+
+
+def test_starter_site_is_served_when_there_is_no_react_build(client, tmp_path, monkeypatch):
+    site = tmp_path / "index.html"
+    site.write_text("<!doctype html><title>Starter</title>")
+    monkeypatch.setattr("apps.web.api.SPA_INDEX", tmp_path / "missing.html")
+    monkeypatch.setattr("apps.web.api.SITE_INDEX", site)
+    response = client.get("/app/projects/1")
+    assert response.status_code == 200 and b"Starter" in response.content
 
 
 def test_session_hands_over_flash_messages_once(client, make_user, monkeypatch):

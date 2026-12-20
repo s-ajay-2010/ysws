@@ -19,6 +19,7 @@ from django_fsm import TransitionNotAllowed
 from apps.audit.services import REVIEW_DECIDED, REVIEW_SUBMITTED, record_audit
 from apps.ledger import services as ledger
 from apps.program.conf import live
+from apps.projects import fields as ship_fields
 from apps.projects.checks import CheckStatus
 from apps.projects.models import Project, ProjectState
 from apps.projects.services import CheckOutcome, is_editable, run_project_check
@@ -100,6 +101,7 @@ def submission_problems(project: Project) -> list[str]:
         problems.append("hackatime")
     elif not project.total_seconds:
         problems.append("hackatime_time")
+    problems += [f"extra.{key}" for key in ship_fields.missing(project)]
     return problems
 
 
@@ -123,6 +125,8 @@ def build_payload(project: Project) -> dict[str, Any]:
         "track": live.PROGRAM.track,
         "meta": {"program": live.PROGRAM.name, "program_slug": live.PROGRAM.slug},
     }
+    if ship_fields.fields():
+        payload["meta"]["fields"] = ship_fields.describe(project)
     names = list(project.hackatime_links.values_list("name", flat=True))
     if names:
         payload["hackatime_projects"] = names

@@ -132,7 +132,7 @@
     const mine = p.status === "claimed" && p.reviewer && !p.claim_expired;
     held = mine ? p.id : (held === p.id ? null : held);
     const q = config.quality;
-    const isPass = p.stage !== "fraud";
+    const isPass = p.stage_kind !== "check";
     const earlier = p.history.filter((h) => h.status === "done" || h.status === "skipped" || h.round !== p.round);
     const upcoming = p.history.filter((h) => h.round === p.round && (h.status === "waiting" || h.status === "open" || h.status === "claimed"));
     const draft = mine ? draftFound : null;
@@ -149,6 +149,7 @@
         <div class="stat">Source files<b>${pr.source_files ?? "–"}</b></div>
         <div class="stat">Hackatime<b style="font-size:14px">${esc(pr.hackatime_projects.join(", "))}</b></div>
       </div>
+      ${(pr.fields || []).length ? `<div class="grid">${pr.fields.map((f) => `<div class="stat">${esc(f.label)}<b style="font-size:14px">${f.value === null || f.value === undefined ? "–" : f.type === "url" ? `<a href="${esc(f.value)}" target="_blank" rel="noreferrer">${esc(f.value)}</a>` : f.type === "checkbox" ? (f.value ? "Yes" : "No") : esc(f.value)}</b></div>`).join("")}</div>` : ""}
       ${p.flags.length ? `<div class="flags"><b>Fraud flags</b><ul>${p.flags.map((f) => `<li>${esc(f.message)}</li>`).join("")}</ul></div>` : ""}
       ${upcoming.length ? `<p class="muted">Still to come: ${upcoming.map((h) => esc(h.stage_label)).join(", ")}</p>` : ""}
       ${earlier.length ? `<div class="history"><b>Earlier passes</b>${earlier.map((h) => `<div><small>Round ${h.round} · ${esc(h.stage_label)} · ${esc(h.decision || h.status)}${h.reviewer ? ` · ${esc(h.reviewer.name)}` : ""}${h.approved_seconds ? ` · ${hours(h.approved_seconds)}` : ""}${h.quality ? ` · ×${h.quality}` : ""}</small>${h.notes ? `<div>${esc(h.notes)}</div>` : ""}</div>`).join("")}</div>` : ""}

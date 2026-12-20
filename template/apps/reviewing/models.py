@@ -39,7 +39,8 @@ class ReviewPass(models.Model):
         "projects.Project", on_delete=models.CASCADE, related_name="review_passes"
     )
     round = models.PositiveIntegerField(help_text="The ship attempt (the review's version).")
-    stage = models.CharField(max_length=16, choices=Stage.choices)
+    # A built-in Stage or a stage the program defined in ysws.json.
+    stage = models.CharField(max_length=32)
     position = models.PositiveSmallIntegerField()
     status = models.CharField(
         max_length=16, choices=PassStatus.choices, default=PassStatus.WAITING, db_index=True
@@ -70,6 +71,15 @@ class ReviewPass(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_stage_display()} of project {self.project_id} (round {self.round})"
+
+    def get_stage_display(self) -> str:
+        spec = settings.YSWS.reviews.stage(self.stage)
+        return spec.label if spec else self.stage.replace("_", " ").capitalize()
+
+    @property
+    def kind(self) -> str:
+        spec = settings.YSWS.reviews.stage(self.stage)
+        return spec.kind if spec else "review"
 
 
 class ReviewDraft(models.Model):

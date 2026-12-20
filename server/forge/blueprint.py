@@ -64,6 +64,21 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
         "flag_shared_repos": True,
     },
     "modules": {"shop": True, "slack": True, "airtable": False},
+    # Extra questions participants answer when shipping (see the template's
+    # config/spec.py for the shape).
+    "ship_fields": [],
+    # Payout steps, in order. Multiplier blocks use "multipliers" settings.
+    "payouts": {"blocks": []},
+    # The starter participant site generated next to the backend (site/).
+    "frontend": {
+        "enabled": True,
+        "accent": "#ea580c",
+        "logo": "",
+        "theme": "auto",
+        "hero_title": "Build something.|We ship you rewards.",
+        "hero_text": "",
+        "sections": {"shop": True, "wallet": True, "rules": True},
+    },
 }
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -99,6 +114,27 @@ def merged(blueprint: dict) -> dict:
         else:
             out[key] = value
     return out
+
+
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _frontend_errors(fe) -> list[str]:
+    if not isinstance(fe, dict):
+        return ["frontend: must be an object"]
+    errors = []
+    if not _HEX.match(str(fe.get("accent") or "")):
+        errors.append("frontend.accent: a colour like #ea580c")
+    if len(str(fe.get("logo") or "")) > 2:
+        errors.append("frontend.logo: one or two characters (a letter or an emoji)")
+    if fe.get("theme") not in ("auto", "light", "dark"):
+        errors.append("frontend.theme: auto, light or dark")
+    for key, limit in (("hero_title", 120), ("hero_text", 300)):
+        if len(str(fe.get(key) or "")) > limit:
+            errors.append(f"frontend.{key}: at most {limit} characters")
+    if not isinstance(fe.get("sections"), dict):
+        errors.append("frontend.sections: must be an object")
+    return errors
 
 
 def slugify(name: str) -> str:
@@ -199,12 +235,25 @@ def to_ysws(blueprint: dict) -> tuple[dict, list[str]]:
             env_block["NDA_API_BASE"] = nda_base
     if errors:
         return {}, errors
+    # The payout blocks decide which multipliers are on; their settings stay
+    # in "multipliers".
+    blocks = bp["payouts"].get("blocks") if isinstance(bp["payouts"], dict) else None
+    multipliers = copy.deepcopy(bp["multipliers"])
+    if isinstance(blocks, list):
+        types = {b.get("type") for b in blocks if isinstance(b, dict)}
+        for name in ("quality", "first_ship", "streak"):
+            if isinstance(multipliers.get(name), dict):
+                multipliers[name]["enabled"] = name in types
+        multipliers["events"] = "events" in types
+    frontend_errors = _frontend_errors(bp["frontend"])
     ysws = {
         "version": 1,
         "env": env_block,
         "reviews": reviews,
         "reviewer_pay": bp["reviewer_pay"],
-        "multipliers": bp["multipliers"],
+        "multipliers": multipliers,
+        "ship_fields": bp["ship_fields"],
+        "payouts": bp["payouts"],
         "events": bp["events"],
         "fraud": bp["fraud"],
         "modules": bp["modules"],
@@ -224,6 +273,7 @@ def to_ysws(blueprint: dict) -> tuple[dict, list[str]]:
     env = env_mod.Env(environ={k: v for k, v in environ.items() if v != ""})
     flags_mod.load_env_flags(env)
     errors.extend(env.errors)
+    errors.extend(frontend_errors)
     return ysws, errors
 
 
@@ -231,7 +281,6 @@ def summary(blueprint: dict) -> dict:
     """What the generated backend will have, for the builder's preview."""
     bp = merged(blueprint)
     own = bp["reviews"]["mode"] == "own"
-    m = bp["multipliers"]
     endpoints = [
         ("GET", "/api/v1/session", "Program, rules, signed-in user, CSRF token"),
         ("GET", "/api/v1/auth/login", "Hack Club Auth sign-in"),
@@ -254,7 +303,8 @@ def summary(blueprint: dict) -> dict:
         ]
     else:
         endpoints.append(("POST", "/api/v1/webhooks/ari", "Ari review decisions"))
-    if m["events"]:
+    block_types = {b.get("type") for b in bp["payouts"].get("blocks") or [] if isinstance(b, dict)}
+    if "events" in block_types:
         endpoints.append(("GET/POST", "/api/v1/admin/payout-events", "Manage payout events"))
     if bp["modules"]["slack"]:
         endpoints.append(("POST", "/api/v1/slack/events", "Slack events"))
@@ -262,6 +312,8 @@ def summary(blueprint: dict) -> dict:
         ("GET/PATCH", "/api/v1/setup", "Organizer setup (change any of this later)"),
         ("GET", "/api/v1/docs", "Interactive API reference"),
     ]
+    if bp["frontend"].get("enabled"):
+        endpoints.append(("GET", "/app/", "Starter participant site"))
     return {
         "endpoints": [{"method": a, "path": b, "what": c} for a, b, c in endpoints],
         "slug": bp["program"]["slug"] or slugify(bp["program"]["name"]),

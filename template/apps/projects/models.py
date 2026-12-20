@@ -28,6 +28,8 @@ class Project(ConcurrentTransitionMixin, models.Model):
         on_delete=models.CASCADE,
         related_name="projects",
     )
+    # Answers to the program's own ship questions (ship_fields in ysws.json).
+    extra = models.JSONField(default=dict, blank=True)
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True, default="")
     repo_url = models.URLField(max_length=500, blank=True, default="")

@@ -72,33 +72,52 @@ def approved_streak(user, *, exclude_project=None) -> int:
 
 
 def ship_payout(*, user, project, seconds: int, quality=None, at=None) -> Payout:
+    """Run the program's payout blocks (``payouts.blocks``) in order.
+
+    Multiplier blocks scale the running amount; a bonus adds to it; a cap
+    clamps it. Each step that changed something is kept in ``parts``.
+    """
     cap = live.MAX_HOURS_PER_PROJECT
     approved = min(seconds, cap * 3600) if cap else seconds
     base = Decimal(approved) / Decimal(3600) * Decimal(live.CURRENCY_PER_HOUR)
-    m = settings.YSWS.multipliers
+    spec = settings.YSWS
+    m = spec.multipliers
+    first_ship = not LedgerEntry.objects.filter(user=user, kind=LedgerEntry.Kind.SHIP).exists()
+    amount = base
+    multiplier = Decimal(1)
     parts: list[dict] = []
 
-    if m.quality.enabled:
-        parts.append({"name": "Quality score", "multiplier": float(clamp_quality(quality))})
-    if (
-        m.first_ship.enabled
-        and not LedgerEntry.objects.filter(user=user, kind=LedgerEntry.Kind.SHIP).exists()
-    ):
-        parts.append({"name": "First ship", "multiplier": m.first_ship.multiplier})
-    if m.streak.enabled:
-        streak = approved_streak(user, exclude_project=project)
-        if streak:
-            bonus = min(1 + m.streak.step * streak, m.streak.max)
-            parts.append({"name": f"Streak of {streak}", "multiplier": round(bonus, 4)})
-    for event in active_events(at):
-        if event.ship_multiplier != 1:
-            parts.append({"name": event.name, "multiplier": float(event.ship_multiplier)})
+    def scale(name: str, factor) -> None:
+        nonlocal amount, multiplier
+        factor = Decimal(str(factor))
+        amount *= factor
+        multiplier *= factor
+        parts.append({"name": name, "multiplier": float(factor)})
 
-    multiplier = Decimal(1)
-    for part in parts:
-        multiplier *= Decimal(str(part["multiplier"]))
+    for block in spec.payout_blocks:
+        if block.type == "quality" and m.quality.enabled:
+            scale("Quality score", clamp_quality(quality))
+        elif block.type == "first_ship" and m.first_ship.enabled and first_ship:
+            scale("First ship", m.first_ship.multiplier)
+        elif block.type == "streak" and m.streak.enabled:
+            streak = approved_streak(user, exclude_project=project)
+            if streak:
+                scale(
+                    f"Streak of {streak}", round(min(1 + m.streak.step * streak, m.streak.max), 4)
+                )
+        elif block.type == "events":
+            for event in active_events(at):
+                if event.ship_multiplier != 1:
+                    scale(event.name, event.ship_multiplier)
+        elif block.type == "bonus" and (block.when == "always" or first_ship):
+            amount += Decimal(block.amount)
+            parts.append({"name": block.label, "add": block.amount})
+        elif block.type == "cap" and amount > block.max:
+            amount = Decimal(block.max)
+            parts.append({"name": block.label, "cap": block.max})
+
     return Payout(
-        amount=_round(base * multiplier),
+        amount=_round(amount),
         seconds=approved,
         base=_round(base),
         multiplier=multiplier.quantize(Decimal("0.0001")),

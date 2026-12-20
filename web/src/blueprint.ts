@@ -2,6 +2,26 @@
 // Mirrors server/forge/blueprint.py (DEFAULT_BLUEPRINT).
 
 export type Stage = 'fraud' | 'first_pass' | 'second_pass'
+export type CustomStage = { key: string; label: string; kind: 'check' | 'review'; admins_only: boolean }
+export type StageEntry = Stage | CustomStage
+
+export type FieldType = 'text' | 'long_text' | 'url' | 'number' | 'checkbox' | 'select'
+export type ShipField = { key: string; label: string; type: FieldType; required: boolean; help: string; options: string[] }
+
+export type PayoutBlock =
+  | { type: 'quality' | 'first_ship' | 'streak' | 'events' }
+  | { type: 'bonus'; amount: number; label: string; when: 'always' | 'first_ship' }
+  | { type: 'cap'; max: number; label: string }
+
+export type Frontend = {
+  enabled: boolean
+  accent: string
+  logo: string
+  theme: 'auto' | 'light' | 'dark'
+  hero_title: string
+  hero_text: string
+  sections: { shop: boolean; wallet: boolean; rules: boolean }
+}
 
 export type PayoutEvent = {
   name: string
@@ -25,7 +45,7 @@ export type Blueprint = {
     hackatime_start_date: string | null
   }
   signin: { allow_signups: boolean; require_verification: boolean }
-  reviews: { mode: 'own' | 'ari'; stages: Stage[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string }
+  reviews: { mode: 'own' | 'ari'; stages: StageEntry[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string }
   reviewer_pay: { enabled: boolean; per_review: number }
   multipliers: {
     quality: { enabled: boolean; min: number; max: number; default: number }
@@ -41,7 +61,15 @@ export type Blueprint = {
     flag_shared_repos: boolean
   }
   modules: { shop: boolean; slack: boolean; airtable: boolean }
+  ship_fields: ShipField[]
+  payouts: { blocks: PayoutBlock[] }
+  frontend: Frontend
 }
+
+export const stageKey = (s: StageEntry) => (typeof s === 'string' ? s : s.key)
+export const stageLabel = (s: StageEntry) => (typeof s === 'string' ? STAGE_LABELS[s] : s.label || s.key)
+export const keyFrom = (label: string) =>
+  label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'f_$1').slice(0, 31) || 'field'
 
 export const STAGE_LABELS: Record<Stage, string> = {
   fraud: 'Fraud check',

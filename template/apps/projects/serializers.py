@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 from rest_framework import serializers
 
 from apps.integrations.github import GitHubError, parse_repo_url
+from apps.projects.fields import clean_extra
 from apps.projects.models import Project
 
 
@@ -31,6 +32,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "description",
             "repo_url",
             "demo_url",
+            "extra",
             "hackatime_projects",
             "cover_url",
             "state",
@@ -64,6 +66,13 @@ class ProjectSerializer(serializers.ModelSerializer):
     def get_cover_url(self, project: Project) -> str | None:
         """Where the cover picture is served from; set via ``POST .../cover/``."""
         return project.cover.url if project.cover else None
+
+    def validate_extra(self, value):
+        current = self.instance.extra if self.instance is not None else {}
+        try:
+            return clean_extra(value, current)
+        except ValueError as exc:
+            raise serializers.ValidationError(exc.args[0]) from None
 
     def validate_name(self, value: str) -> str:
         value = value.strip()

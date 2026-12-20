@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountMenu, HistoryPage, NdaScreen, ThemeSwitch } from './account'
 import { Landing } from './landing'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
-import { clearDraft, loadDraft, saveDraft, slugify, STAGE_LABELS, type Blueprint } from './blueprint'
+import { clearDraft, loadDraft, saveDraft, slugify, stageLabel, type Blueprint } from './blueprint'
 import { STEPS, type Update } from './steps'
 import { Button, Card, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
 
@@ -30,12 +30,14 @@ function Preview({ bp, validation, pending }: { bp: Blueprint; validation: Valid
   const [showJson, setShowJson] = useState(false)
   const m = bp.multipliers
   const own = bp.reviews.mode === 'own'
-  const multipliers = [
-    m.quality.enabled && `quality ×${m.quality.min}–${m.quality.max}`,
-    m.first_ship.enabled && `first ship ×${m.first_ship.multiplier}`,
-    m.streak.enabled && `streak +${m.streak.step} up to ×${m.streak.max}`,
-    m.events && `${bp.events.length} event${bp.events.length === 1 ? '' : 's'}`,
-  ].filter(Boolean)
+  const multipliers = bp.payouts.blocks.map((b) =>
+    b.type === 'quality' ? `quality ×${m.quality.min}–${m.quality.max}`
+    : b.type === 'first_ship' ? `first ship ×${m.first_ship.multiplier}`
+    : b.type === 'streak' ? `streak up to ×${m.streak.max}`
+    : b.type === 'events' ? `${bp.events.length} event${bp.events.length === 1 ? '' : 's'}`
+    : b.type === 'bonus' ? `+${b.amount} ${b.label}`
+    : b.type === 'cap' ? `cap ${b.max}` : '',
+  )
   return (
     <div className="space-y-4">
       <div className="rounded-3xl bg-stone-900 p-5 text-stone-100">
@@ -53,9 +55,11 @@ function Preview({ bp, validation, pending }: { bp: Blueprint; validation: Valid
         <p className="font-mono text-xs text-stone-400">{bp.program.slug || slugify(bp.program.name)}-backend</p>
         <dl className="mt-4 space-y-2 text-sm">
           <Row label="Pays">{bp.currency.per_hour} {bp.currency.symbol} / hour{bp.currency.max_hours ? `, ≤ ${bp.currency.max_hours} h` : ''}</Row>
-          <Row label="Multipliers">{multipliers.length ? multipliers.join(' · ') : 'none'}</Row>
-          <Row label="Reviews">{own ? bp.reviews.stages.map((s) => STAGE_LABELS[s]).join(' → ') : 'Ari'}</Row>
+          <Row label="Payout">{multipliers.length ? multipliers.join(' → ') : 'hours × rate'}</Row>
+          {bp.ship_fields.length > 0 && <Row label="Ship form">{bp.ship_fields.map((f) => f.label).join(' · ')}</Row>}
+          <Row label="Reviews">{own ? bp.reviews.stages.map(stageLabel).join(' → ') : 'Ari'}</Row>
           {own && <Row label="Reviewer pay">{bp.reviewer_pay.enabled ? `${bp.reviewer_pay.per_review} ${bp.currency.symbol} / review` : 'off'}</Row>}
+          <Row label="Site">{bp.frontend.enabled ? 'starter site at /app/' : 'bring your own'}</Row>
           <Row label="Extras">{[bp.modules.shop && 'shop', bp.modules.slack && 'Slack', bp.modules.airtable && 'Airtable', bp.signin.require_verification && 'verified only'].filter(Boolean).join(' · ') || 'none'}</Row>
         </dl>
       </div>

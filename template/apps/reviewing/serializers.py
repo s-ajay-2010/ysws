@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.projects import fields as ship_fields
 from apps.reviewing.models import ReviewPass
 from apps.reviewing.services import claim_expired, claim_ttl
 
@@ -14,6 +15,7 @@ def _person(user) -> dict | None:
 
 class ReviewPassSerializer(serializers.ModelSerializer):
     stage_label = serializers.CharField(source="get_stage_display", read_only=True)
+    stage_kind = serializers.CharField(source="kind", read_only=True)
     reviewer = serializers.SerializerMethodField()
     project = serializers.SerializerMethodField()
     flags = serializers.SerializerMethodField()
@@ -27,6 +29,7 @@ class ReviewPassSerializer(serializers.ModelSerializer):
             "round",
             "stage",
             "stage_label",
+            "stage_kind",
             "position",
             "status",
             "reviewer",
@@ -62,6 +65,7 @@ class ReviewPassSerializer(serializers.ModelSerializer):
             "source_files": p.source_files,
             "hackatime_projects": list(p.hackatime_links.values_list("name", flat=True)),
             "maker": _person(p.user),
+            "fields": ship_fields.describe(p),
         }
 
     def get_flags(self, obj):
