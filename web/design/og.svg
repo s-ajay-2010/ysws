@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c1917"/><stop offset="1" stop-color="#292524"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ea580c"/><stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1080" cy="80" r="260" fill="#ea580c" opacity="0.12"/>
+  <circle cx="1150" cy="560" r="180" fill="#f59e0b" opacity="0.08"/>
+  <rect x="80" y="88" width="96" height="96" rx="24" fill="#ea580c"/>
+  <text x="128" y="155" text-anchor="middle" font-family="Inter, DejaVu Sans, sans-serif" font-size="56" font-weight="700" fill="#fff">Y</text>
+  <text x="200" y="152" font-family="Inter, DejaVu Sans, sans-serif" font-size="40" font-weight="700" fill="#fafaf9">YSWS Builder</text>
+  <text x="80" y="300" font-family="Inter, DejaVu Sans, sans-serif" font-size="72" font-weight="800" fill="#fafaf9">Your YSWS backend,</text>
+  <text x="80" y="390" font-family="Inter, DejaVu Sans, sans-serif" font-size="72" font-weight="800" fill="url(#glow)">made to order.</text>
+  <text x="80" y="470" font-family="Inter, DejaVu Sans, sans-serif" font-size="30" fill="#a8a29e">Payouts, multipliers, events, two-reviewer pipeline, fraud checks,</text>
+  <text x="80" y="512" font-family="Inter, DejaVu Sans, sans-serif" font-size="30" fill="#a8a29e">shop. Pick your rules, get a ready-to-deploy repo on GitHub.</text>
+  <text x="80" y="585" font-family="Inter, DejaVu Sans, sans-serif" font-size="24" fill="#78716c">A Hack Club You Ship, We Ship tool</text>
+</svg>
