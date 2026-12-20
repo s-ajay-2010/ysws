@@ -43,6 +43,19 @@ logger = logging.getLogger(__name__)
 MAX_BODY = 256 * 1024
 
 
+def _site_url(request) -> str:
+    """This site's address as the browser sees it (custom domain or vercel.app).
+
+    OAuth callbacks follow the domain the visitor is on, so sign-in works on
+    every domain the project serves. The host is already checked against
+    ALLOWED_HOSTS; BUILDER_PUBLIC_URL is only the fallback.
+    """
+    try:
+        return request.build_absolute_uri("/").rstrip("/")
+    except Exception:  # noqa: BLE001 - DisallowedHost never reaches a view, but be safe
+        return settings.BUILDER_PUBLIC_URL
+
+
 def _error(message: str, status: int = 400, code: str = "invalid", **extra) -> JsonResponse:
     return JsonResponse({"detail": message, "code": code, **extra}, status=status)
 
@@ -149,7 +162,7 @@ def config_view(request):
 
 
 def _auth_callback_uri(request) -> str:
-    base = settings.BUILDER_PUBLIC_URL or request.build_absolute_uri("/").rstrip("/")
+    base = _site_url(request)
     return f"{base}/api/auth/callback"
 
 
@@ -308,7 +321,7 @@ def download_view(request):
 
 
 def _callback_uri(request) -> str:
-    base = settings.BUILDER_PUBLIC_URL or request.build_absolute_uri("/").rstrip("/")
+    base = _site_url(request)
     return f"{base}/api/github/callback"
 
 
