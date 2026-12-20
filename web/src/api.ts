@@ -29,7 +29,7 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     // Signed out or lost the NDA in the meantime: start from the gate again.
-    if (res.status === 401 || (res.status === 403 && body.code === 'nda_required')) window.dispatchEvent(new Event('builder:gate'))
+    if ((res.status === 401 && !String(body.code).startsWith('github')) || (res.status === 403 && body.code === 'nda_required')) window.dispatchEvent(new Event('builder:gate'))
     throw new ApiError(res.status, body)
   }
   return (res.headers.get('content-type')?.includes('json') ? res.json() : res.blob()) as Promise<T>

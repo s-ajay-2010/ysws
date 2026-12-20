@@ -128,6 +128,8 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
       if (kind === 'zip') await downloadZip(bp, slug)
       else setCreated(await createRepo(bp, { owner, name, private: isPrivate }))
     } catch (e) {
+      // Signed out of GitHub, or it needs more permissions: show "Connect" again.
+      if (e instanceof ApiError && e.status === 401) refresh()
       setError(e instanceof ApiError && e.errors.length ? `${e.message} ${e.errors.join('; ')}` : (e as Error).message)
     } finally {
       setBusy(null)
@@ -168,7 +170,7 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
             <div className="grid size-12 place-items-center rounded-2xl bg-stone-900 text-stone-50"><Github className="size-6" /></div>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Connect your GitHub account</p>
-              <p className="text-sm text-stone-500">We ask to create repositories for you (and see your organizations). Your token stays on our server and expires with your session.</p>
+              <p className="text-sm text-stone-500">We ask to create repositories for you, add their CI workflow, and see your organizations. Your token stays on our server and expires with your session.</p>
             </div>
             <a href="/api/github/login" className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-stone-50 hover:bg-stone-700">
               <Github className="size-4" /> Connect GitHub

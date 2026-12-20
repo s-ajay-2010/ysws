@@ -160,6 +160,10 @@ def gh(settings):
     return settings
 
 
+def _me(scopes="repo, workflow, read:org"):
+    return httpx.Response(200, json={"login": "me"}, headers={"X-OAuth-Scopes": scopes})
+
+
 def _connect(client, respx_mock):
     start = client.get("/api/github/login")
     assert start.status_code == 302 and start["Location"].startswith(f"{WEB}/login/oauth/authorize")
@@ -198,7 +202,7 @@ def test_callback_refuses_a_forged_state(client, gh):
 
 def test_create_makes_the_repo_and_pushes_one_commit(client, gh, respx_mock):
     _connect(client, respx_mock)
-    respx_mock.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"login": "me"}))
+    respx_mock.get(f"{API}/user").mock(return_value=_me())
     create = respx_mock.post(f"{API}/orgs/hackclub-ysws/repos").mock(
         return_value=httpx.Response(
             201,
@@ -251,7 +255,7 @@ def test_create_makes_the_repo_and_pushes_one_commit(client, gh, respx_mock):
 
 def test_create_reports_github_errors(client, gh, respx_mock):
     _connect(client, respx_mock)
-    respx_mock.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"login": "me"}))
+    respx_mock.get(f"{API}/user").mock(return_value=_me())
     respx_mock.post(f"{API}/user/repos").mock(
         return_value=httpx.Response(
             422,
@@ -374,3 +378,44 @@ def test_starter_config_cannot_break_out_of_its_script_tag():
     ysws, _ = to_ysws(bp)
     index = render(bp, ysws)["site/index.html"].decode()
     assert "</script><script>alert" not in index
+
+
+def test_login_asks_for_the_workflow_permission(client, gh):
+    start = client.get("/api/github/login")
+    assert "workflow" in start["Location"]
+
+
+def test_create_stops_before_making_a_repo_without_the_workflow_permission(client, gh, respx_mock):
+    _connect(client, respx_mock)
+    respx_mock.get(f"{API}/user").mock(return_value=_me("repo, read:org"))
+    create = respx_mock.post(f"{API}/user/repos")
+    response = _post(
+        client,
+        "/api/github/create",
+        {"blueprint": _bp(), "repo": {"owner": "me", "name": "new-one"}},
+    )
+    assert response.status_code == 401 and response.json()["code"] == "github_scope"
+    assert not create.called
+    assert client.get("/api/github/me").json() == {"connected": False}
+
+
+def test_a_failed_push_names_the_repo_it_left_behind(client, gh, respx_mock):
+    _connect(client, respx_mock)
+    respx_mock.get(f"{API}/user").mock(return_value=_me())
+    respx_mock.post(f"{API}/user/repos").mock(
+        return_value=httpx.Response(201, json={"full_name": "me/half", "default_branch": "main"})
+    )
+    respx_mock.get(f"{API}/repos/me/half/git/ref/heads/main").mock(
+        return_value=httpx.Response(200, json={"object": {"sha": "base"}})
+    )
+    respx_mock.post(f"{API}/repos/me/half/git/blobs").mock(
+        return_value=httpx.Response(201, json={"sha": "blob"})
+    )
+    respx_mock.post(f"{API}/repos/me/half/git/trees").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    response = _post(
+        client, "/api/github/create", {"blueprint": _bp(), "repo": {"owner": "me", "name": "half"}}
+    )
+    assert response.status_code == 502
+    assert "me/half was created" in response.json()["detail"]

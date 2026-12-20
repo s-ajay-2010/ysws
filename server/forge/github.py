@@ -20,7 +20,10 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 
-SCOPES = "repo read:org"
+# "workflow" is needed to add .github/workflows/ci.yml: without it GitHub
+# answers 404 when the commit's tree is created.
+SCOPES = "repo workflow read:org"
+NEEDED_SCOPES = {"repo", "workflow"}
 SESSION_TOKEN = "github_token"  # noqa: S105 - a session key name, not a secret
 SESSION_STATE = "github_state"
 
@@ -106,6 +109,7 @@ def exchange_code(code: str, redirect_uri: str) -> str:
 @dataclass
 class GitHub:
     token: str
+    last_headers: dict | None = None
 
     def _request(self, method: str, path: str, **kwargs) -> dict | list:
         headers = {
@@ -120,6 +124,7 @@ class GitHub:
             )
         except httpx.HTTPError as exc:
             raise GitHubError("GitHub didn't answer. Try again.") from exc
+        self.last_headers = dict(response.headers)
         if response.status_code == 401:
             raise GitHubError("Your GitHub sign-in expired. Connect again.", 401, "github_auth")
         if response.status_code >= 400:
@@ -139,6 +144,16 @@ class GitHub:
 
     def user(self) -> dict:
         return self._request("GET", "/user")
+
+    def missing_scopes(self) -> set[str]:
+        """Permissions the builder needs that this token wasn't granted."""
+        self.user()
+        granted = {
+            s.strip()
+            for s in (self.last_headers or {}).get("x-oauth-scopes", "").split(",")
+            if s.strip()
+        }
+        return NEEDED_SCOPES - granted
 
     def orgs(self) -> list[dict]:
         return self._request("GET", "/user/orgs", params={"per_page": 100})

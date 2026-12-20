@@ -411,20 +411,41 @@ def github_create(request):
         return _error("Already creating a repository. Wait a moment.", 429, "busy")
     try:
         client = github.GitHub(token)
+        # Check before creating anything, so a missing permission can't leave
+        # an empty repository behind.
+        if client.missing_scopes():
+            request.session.pop(github.SESSION_TOKEN, None)
+            return _error(
+                "Reconnect GitHub: the builder also needs permission to add the CI "
+                "workflow (GitHub Actions) to your repository.",
+                401,
+                "github_scope",
+            )
         program = blueprint.get("program", {}).get("name") or "YSWS"
+        files = render(blueprint, ysws)
         created = client.create_repo(
             owner=owner,
             name=name,
             private=bool(repo.get("private", True)),
             description=f"{program}: a You Ship, We Ship backend",
         )
-        files = render(blueprint, ysws)
-        client.push_files(
-            full_name=created["full_name"],
-            branch=created.get("default_branch") or "main",
-            files=files,
-            message=f"Generate the {program} backend with the YSWS Builder",
-        )
+        try:
+            client.push_files(
+                full_name=created["full_name"],
+                branch=created.get("default_branch") or "main",
+                files=files,
+                message=f"Generate the {program} backend with the YSWS Builder",
+            )
+        except github.GitHubError as exc:
+            logger.warning(
+                "github push failed after creating %s: %s", created["full_name"], exc.message
+            )
+            return _error(
+                f"{created['full_name']} was created, but its files couldn't be added "
+                f"({exc.message}). Delete it on GitHub, or pick another name, and try again.",
+                exc.status,
+                exc.code,
+            )
     except github.GitHubError as exc:
         return _error(exc.message, exc.status, exc.code)
     finally:
