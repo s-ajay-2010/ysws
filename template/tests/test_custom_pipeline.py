@@ -101,7 +101,6 @@ def test_custom_review_stage_sets_the_paid_hours(own, people):  # noqa: F811
     assert LedgerEntry.objects.get(project=project, kind="ship").seconds == 5 * HOUR
 
 
-
 def test_every_review_stage_needs_a_different_reviewer(own, people):  # noqa: F811
     final = {"key": "final_look", "label": "Final look", "kind": "review"}
     own.YSWS = parse_spec(
@@ -129,6 +128,7 @@ def test_checks_may_be_done_by_a_reviewer_of_the_same_round(own, people, make_us
     _ship(project)
     _do(people["first"], _open_pass(project, "first_pass"))
     assert _do(people["first"], _open_pass(project, "demo_call")).status_code == 200
+
 
 def test_stage_spec_validation():
     with pytest.raises(SpecError) as caught:
