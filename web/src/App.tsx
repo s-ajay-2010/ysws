@@ -1,6 +1,6 @@
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccountMenu, HistoryPage, NdaScreen, ThemeSwitch } from './account'
+import { AccountMenu, HistoryPage, NdaScreen } from './account'
 import { Landing } from './landing'
 import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
@@ -27,7 +27,26 @@ function useValidation(bp: Blueprint | null) {
   return { result, pending }
 }
 
-function Preview({ bp, validation, pending, onOpenSite }: { bp: Blueprint; validation: Validation | null; pending: boolean; onOpenSite: () => void }) {
+/** Which step fixes a validation error ("section.key: message" or an env name). */
+const ERROR_STEPS: [RegExp, string][] = [
+  [/^(program\.|PROGRAM_)/, 'program'],
+  [/^(currency\.|payouts|multipliers|CURRENCY_|MAX_HOURS)/, 'payouts'],
+  [/^events/, 'events'],
+  [/^(reviews|reviewer_pay|NDA_)/, 'reviews'],
+  [/^(rules\.|fraud|LANG_|SOURCE_|MIN_|HACKATIME)/, 'rules'],
+  [/^ship_fields/, 'ship_form'],
+  [/^(modules|signin|ALLOW_|REQUIRE_)/, 'features'],
+  [/^frontend/, 'site'],
+]
+
+function problem(error: string) {
+  const at = error.indexOf(': ')
+  const text = at > 0 ? error.slice(at + 2) : error
+  const step = STEPS.findIndex((st) => st.key === ERROR_STEPS.find(([re]) => re.test(error))?.[1])
+  return { text: text.charAt(0).toUpperCase() + text.slice(1), step }
+}
+
+function Preview({ bp, validation, pending, onOpenSite, onGo }: { bp: Blueprint; validation: Validation | null; pending: boolean; onOpenSite: () => void; onGo: (step: number) => void }) {
   const [showJson, setShowJson] = useState(false)
   const m = bp.multipliers
   const own = bp.reviews.mode !== 'ari'
@@ -41,19 +60,19 @@ function Preview({ bp, validation, pending, onOpenSite }: { bp: Blueprint; valid
   )
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl bg-stone-900 p-5 text-stone-100">
+      <div className="rounded-3xl bg-surface p-5 surface-raised">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold tracking-wider text-stone-400 uppercase">Your backend</p>
+          <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Your backend</p>
           {pending ? (
             <Loader2 className="size-4 animate-spin text-stone-400" />
           ) : validation?.ok ? (
-            <span className="flex items-center gap-1 text-xs font-medium text-emerald-400"><CheckCircle2 className="size-3.5" /> Ready</span>
+            <span className="flex items-center gap-1.5 text-xs text-emerald-700"><span className="size-1.5 rounded-full bg-emerald-500" /> Ready to create</span>
           ) : validation ? (
-            <span className="flex items-center gap-1 text-xs font-medium text-amber-400"><AlertCircle className="size-3.5" /> {validation.errors.length} to fix</span>
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-700"><span className="size-1.5 rounded-full bg-amber-500" /> {validation.errors.length} to fix</span>
           ) : null}
         </div>
-        <p className="mt-3 text-xl font-bold">{bp.program.name || 'Unnamed program'}</p>
-        <p className="font-mono text-xs text-stone-400">{bp.program.slug || slugify(bp.program.name)}-backend</p>
+        <p className="mt-3 text-xl font-semibold tracking-tight">{bp.program.name || 'Unnamed program'}</p>
+        <p className="font-mono text-xs text-stone-500">{bp.program.slug || slugify(bp.program.name)}-backend</p>
         <dl className="mt-4 space-y-2 text-sm">
           <Row label="Pays">{bp.currency.per_hour} {bp.currency.symbol} / hour{bp.currency.max_hours ? `, ≤ ${bp.currency.max_hours} h` : ''}</Row>
           <Row label="Payout">{multipliers.length ? multipliers.join(' → ') : 'hours × rate'}</Row>
@@ -63,19 +82,32 @@ function Preview({ bp, validation, pending, onOpenSite }: { bp: Blueprint; valid
           <Row label="Site">{bp.frontend.enabled ? 'starter site at /app/' : 'bring your own'}</Row>
           <Row label="Extras">{[bp.modules.shop && 'shop', bp.modules.slack && 'Slack', bp.modules.airtable && 'Airtable', bp.signin.require_verification && 'verified only'].filter(Boolean).join(' · ') || 'none'}</Row>
         </dl>
+        {validation && !validation.ok && (
+          <ul className="pop-in mt-4 space-y-1 border-t border-stone-200/70 pt-3">
+            {validation.errors.map((e) => {
+              const { text, step } = problem(e)
+              return (
+                <li key={e}>
+                  <button
+                    type="button"
+                    disabled={step < 0}
+                    onClick={() => onGo(step)}
+                    className="group flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-stone-100 disabled:cursor-default disabled:hover:bg-transparent"
+                  >
+                    <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+                    <span className="min-w-0 flex-1">{text}</span>
+                    {step >= 0 && <span className="shrink-0 text-xs text-stone-400 group-hover:text-stone-700">{STEPS[step].label} →</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
       {bp.frontend.enabled && <SitePreview bp={bp} compact onExpand={onOpenSite} />}
-      {validation && !validation.ok && (
-        <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-          <p className="font-semibold">Fix these first</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {validation.errors.map((e) => <li key={e}>{e}</li>)}
-          </ul>
-        </div>
-      )}
       {validation && (
         <Card className="p-4">
-          <p className="text-xs font-semibold tracking-wider text-stone-500 uppercase">Endpoints ({validation.endpoints.length})</p>
+          <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Endpoints ({validation.endpoints.length})</p>
           <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
             {validation.endpoints.map((e) => (
               <li key={e.method + e.path} className="flex gap-2 text-xs">
@@ -97,7 +129,7 @@ function Preview({ bp, validation, pending, onOpenSite }: { bp: Blueprint; valid
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <dt className="w-24 shrink-0 text-stone-400">{label}</dt>
+      <dt className="w-24 shrink-0 text-stone-500">{label}</dt>
       <dd className="min-w-0 flex-1">{children}</dd>
     </div>
   )
@@ -290,52 +322,57 @@ export default function App() {
 
   return (
     <div className="min-h-screen" ref={top}>
-      <header className="sticky top-0 z-30 border-b border-stone-200/70 bg-surface/70 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-stone-200/60 bg-stone-50/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
-          <span className="text-lg font-bold tracking-tight whitespace-nowrap">YSWS Builder</span>
-          <span className="hidden text-sm text-stone-500 xl:inline">· a You Ship, We Ship backend, made to order</span>
-          <nav className="ml-auto flex items-center gap-1">
-            <button type="button" onClick={() => setView('build')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'build' ? 'bg-stone-900 text-stone-50' : 'text-stone-600 hover:bg-stone-100'}`}>
-              Build
-            </button>
-            <button type="button" onClick={() => setView('history')} className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap ${view === 'history' ? 'bg-stone-900 text-stone-50' : 'text-stone-600 hover:bg-stone-100'}`}>
-              My backends
-            </button>
+          <span className="text-lg font-semibold tracking-tight whitespace-nowrap">YSWS Builder</span>
+          <nav className="relative ml-auto grid grid-cols-2 rounded-full bg-stone-100 p-1" aria-label="Views">
+            {/* A segmented control: the thumb glides to the selected view. */}
+            <span aria-hidden className="indicator absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface surface-raised" style={{ translate: view === 'build' ? '0 0' : '100% 0' }} />
+            {(['build', 'history'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={`relative rounded-full px-4 py-1 text-sm font-medium whitespace-nowrap ${view === v ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'}`}
+              >
+                {v === 'build' ? 'Build' : 'My backends'}
+              </button>
+            ))}
           </nav>
-          <button
-            type="button"
-            className="text-sm whitespace-nowrap text-stone-500 hover:text-stone-900"
-            onClick={() => {
+          <AccountMenu
+            account={config.account}
+            onSignedOut={reload}
+            onHistory={() => setView('history')}
+            onStartOver={() => {
               if (window.confirm('Start over? Your choices here will be cleared.')) {
                 clearDraft()
                 setBp(structuredClone(config.defaults))
+                setView('build')
                 go(0)
               }
             }}
-          >
-            Start over
-          </button>
-          <div className="hidden md:block">
-            <ThemeSwitch />
-          </div>
-          <AccountMenu account={config.account} onSignedOut={reload} onHistory={() => setView('history')} />
+          />
         </div>
       </header>
 
       {view === 'history' ? (
-        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <div className="swap-in mx-auto max-w-4xl px-4 py-8 sm:px-6">
           <HistoryPage onOpen={openGeneration} />
         </div>
       ) : (
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[12rem_1fr_20rem]">
-        <nav className="space-y-1 lg:sticky lg:top-8 lg:self-start" aria-label="Steps">
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[12rem_minmax(0,1fr)_20rem]">
+        <nav className="relative space-y-1 lg:sticky lg:top-8 lg:self-start" aria-label="Steps">
+          {/* The selected step's highlight glides between rows (each row is 40px, 4px apart). */}
+          <span aria-hidden className="indicator pointer-events-none absolute inset-x-0 top-0 h-10 rounded-xl bg-surface surface-raised" style={{ translate: `0 ${step * 44}px` }} />
           {[...STEPS.map((s) => ({ label: s.label, Icon: s.icon })), { label: 'Create', Icon: Github }].map(({ label, Icon }, i) => (
             <button
               key={label}
               type="button"
               onClick={() => go(i)}
-              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition ${i === step ? 'bg-surface text-stone-900 shadow-sm ring-1 ring-stone-200' : 'text-stone-500 hover:bg-surface/60'}`}
+              aria-current={i === step ? 'step' : undefined}
+              className={`relative flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium transition ${i === step ? 'text-stone-900' : 'text-stone-500 hover:bg-surface/60'}`}
             >
               <span className={`grid size-6 place-items-center rounded-full text-xs ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-orange-600 text-white' : 'bg-stone-200 text-stone-500'}`}>
                 {i < step ? <Check className="size-3.5" /> : <Icon className="size-3.5" />}
@@ -346,7 +383,9 @@ export default function App() {
         </nav>
 
         <main className="min-w-0">
-          {Current ? <Current bp={bp} update={update} /> : <CreateStep bp={bp} config={config} validation={result} />}
+          <div key={step} className="swap-in">
+            {Current ? <Current bp={bp} update={update} /> : <CreateStep bp={bp} config={config} validation={result} />}
+          </div>
           <div className="mt-8 flex justify-between">
             <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
               <ArrowLeft className="size-4" /> Back
@@ -360,7 +399,7 @@ export default function App() {
         </main>
 
         <aside className="lg:sticky lg:top-8 lg:self-start">
-          <Preview bp={bp} validation={result} pending={pending} onOpenSite={() => go(STEPS.findIndex((st) => st.key === 'site'))} />
+          <Preview bp={bp} validation={result} pending={pending} onOpenSite={() => go(STEPS.findIndex((st) => st.key === 'site'))} onGo={go} />
         </aside>
       </div>
       )}

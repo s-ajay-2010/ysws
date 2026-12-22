@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, FileArchive, FileSignature, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, Sun, Trash2 } from 'lucide-react'
+import { ChevronDown, ExternalLink, FileArchive, FileSignature, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, RotateCcw, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTheme } from './theme'
 import { deleteGeneration, listGenerations, logout, type Account, type Config, type Generation } from './api'
@@ -89,8 +89,16 @@ export function ThemeSwitch() {
 }
 
 /** The signed-in account: picture button with a dropdown. */
-export function AccountMenu({ account, onSignedOut, onHistory }: { account: Account; onSignedOut: () => void; onHistory: () => void }) {
-  const [open, setOpen] = useState(false)
+export function AccountMenu({ account, onSignedOut, onHistory, onStartOver }: { account: Account; onSignedOut: () => void; onHistory: () => void; onStartOver?: () => void }) {
+  const [open, setOpenRaw] = useState(false)
+  const [closing, setClosing] = useState(false)
+  // Every entrance has an exit: closing plays the settle animation, then unmounts.
+  const setOpen = (next: boolean | ((o: boolean) => boolean)) =>
+    setOpenRaw((was) => {
+      const value = typeof next === 'function' ? next(was) : next
+      if (was && !value) setClosing(true)
+      return value
+    })
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
@@ -115,8 +123,12 @@ export function AccountMenu({ account, onSignedOut, onHistory }: { account: Acco
         <Avatar account={account} />
         <ChevronDown className={`size-4 text-stone-400 transition ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div role="menu" className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl bg-surface py-1 shadow-xl ring-1 ring-stone-200">
+      {(open || closing) && (
+        <div
+          role="menu"
+          onAnimationEnd={(e) => e.animationName === 'menu-out' && setClosing(false)}
+          className={`glass absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-3xl py-1 ${open ? 'menu-in' : 'menu-out pointer-events-none'}`}
+        >
           <div className="flex items-center gap-3 border-b border-stone-100 px-4 py-3">
             <Avatar account={account} size="size-10" />
             <div className="min-w-0">
@@ -131,10 +143,23 @@ export function AccountMenu({ account, onSignedOut, onHistory }: { account: Acco
               setOpen(false)
               onHistory()
             }}
-            className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-50"
+            className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-900/5"
           >
             <FolderGit2 className="size-4" /> My backends
           </button>
+          {onStartOver && (
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onStartOver()
+              }}
+              className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-900/5"
+            >
+              <RotateCcw className="size-4" /> Start over
+            </button>
+          )}
           <div className="flex items-center justify-between px-4 py-2 text-sm">
             <span>Theme</span>
             <ThemeSwitch />
@@ -143,7 +168,7 @@ export function AccountMenu({ account, onSignedOut, onHistory }: { account: Acco
             role="menuitem"
             type="button"
             onClick={() => logout().then(onSignedOut)}
-            className="flex w-full items-center gap-2 border-t border-stone-100 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+            className="flex w-full items-center gap-2 border-t border-stone-100 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-500/10"
           >
             <LogOut className="size-4" /> Sign out
           </button>

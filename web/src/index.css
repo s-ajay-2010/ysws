@@ -64,22 +64,219 @@ html {
   -webkit-font-smoothing: antialiased;
 }
 
+/* ---------------------------------------------------------------------------
+   Look and motion, in the style of Hack Club's Orchard (re-made here, not
+   copied): named springs instead of ad-hoc easings, three corner sizes with
+   continuous (superellipse) corners, hairline rings with soft layered shadows,
+   light from above on raised controls, glass only for floating chrome, and
+   motion only where the person caused a change. Only transform and opacity
+   animate.
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* Springs: response and damping (1 = no overshoot), sampled to linear().
+     snap: things opening. pop: things appearing. settle: closing (never
+     bounces). glide: selection, hover lift, moving highlights. press: press
+     feedback. morph: shape changes. */
+  --spring-snap: linear(0, 0.026, 0.089, 0.173, 0.268, 0.365, 0.458, 0.545, 0.623, 0.692, 0.752, 0.803, 0.845, 0.881, 0.909, 0.932, 0.95, 0.965, 0.976, 0.984, 0.99, 0.995, 0.998, 1, 1.002, 1.002, 1.003, 1.003, 1.003, 1.003, 1.003, 1.002, 1);
+  --spring-snap-duration: 272ms;
+  --spring-pop: linear(0, 0.027, 0.095, 0.188, 0.292, 0.398, 0.501, 0.597, 0.682, 0.756, 0.819, 0.871, 0.912, 0.945, 0.97, 0.989, 1.002, 1.011, 1.016, 1.019, 1.02, 1.02, 1.018, 1.017, 1.015, 1.012, 1.01, 1.008, 1.007, 1.005, 1.004, 1.003, 1);
+  --spring-pop-duration: 304ms;
+  --spring-settle: linear(0, 0.03, 0.1, 0.19, 0.287, 0.383, 0.473, 0.555, 0.627, 0.69, 0.743, 0.789, 0.827, 0.859, 0.886, 0.907, 0.925, 0.94, 0.952, 0.961, 0.969, 0.975, 0.98, 0.984, 0.987, 0.99, 0.992, 0.994, 0.995, 0.996, 0.997, 0.998, 1);
+  --spring-settle-duration: 230ms;
+  --spring-glide: linear(0, 0.017, 0.061, 0.123, 0.194, 0.27, 0.347, 0.421, 0.492, 0.558, 0.618, 0.672, 0.721, 0.763, 0.801, 0.833, 0.861, 0.886, 0.906, 0.923, 0.938, 0.95, 0.96, 0.968, 0.975, 0.981, 0.985, 0.989, 0.992, 0.994, 0.996, 0.997, 1);
+  --spring-glide-duration: 282ms;
+  --spring-press: linear(0, 0.029, 0.099, 0.189, 0.286, 0.382, 0.472, 0.553, 0.626, 0.688, 0.742, 0.788, 0.826, 0.858, 0.885, 0.907, 0.925, 0.939, 0.951, 0.961, 0.969, 0.975, 0.98, 0.984, 0.987, 0.99, 0.992, 0.994, 0.995, 0.996, 0.997, 0.998, 1);
+  --spring-press-duration: 162ms;
+  --spring-morph: linear(0, 0.028, 0.096, 0.189, 0.293, 0.399, 0.501, 0.595, 0.679, 0.752, 0.813, 0.864, 0.905, 0.937, 0.962, 0.981, 0.994, 1.004, 1.01, 1.013, 1.015, 1.015, 1.015, 1.013, 1.012, 1.01, 1.009, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+  --spring-morph-duration: 384ms;
+  --spring-bouncy: linear(0, 0.042, 0.146, 0.285, 0.438, 0.587, 0.723, 0.839, 0.931, 1.001, 1.049, 1.078, 1.092, 1.095, 1.089, 1.078, 1.064, 1.05, 1.036, 1.023, 1.013, 1.005, 0.999, 0.995, 0.992, 0.991, 0.991, 0.992, 0.993, 0.994, 0.996, 0.997, 1);
+  --spring-bouncy-duration: 502ms;
+
+  --fade-in: 90ms;
+  --fade-out: 110ms;
+  --curve-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --curve-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Corners: continuous where supported (scaled up so they read the same
+     size as round ones), round elsewhere. */
+  --corner-scale: 1;
+  --hairline: color-mix(in oklab, var(--color-stone-900) 10%, transparent);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --shadow-raised: 0 0 0 1px var(--hairline), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -14px rgb(0 0 0 / 0.12);
+  --shadow-floating: 0 0 0 1px var(--hairline), 0 4px 12px rgb(0 0 0 / 0.06), 0 20px 44px -22px rgb(0 0 0 / 0.32);
+}
+.dark {
+  --hairline: color-mix(in oklab, var(--color-stone-900) 12%, transparent);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+
+@theme {
+  /* controls 10, cards 14, panels 18 */
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+  --radius-3xl: 18px;
+  /* Every plain `transition` class moves on the glide spring. */
+  --default-transition-duration: var(--spring-glide-duration);
+  --default-transition-timing-function: var(--spring-glide);
+}
+
+@supports (corner-shape: superellipse(1.4)) {
+  :root {
+    --corner-scale: 1.25;
+  }
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-3xl {
+    corner-shape: superellipse(1.4);
+  }
+  .rounded-lg { border-radius: calc(var(--radius-lg) * var(--corner-scale)); }
+  .rounded-xl { border-radius: calc(var(--radius-xl) * var(--corner-scale)); }
+  .rounded-2xl { border-radius: calc(var(--radius-2xl) * var(--corner-scale)); }
+  .rounded-3xl { border-radius: calc(var(--radius-3xl) * var(--corner-scale)); }
+}
+
+body {
+  font-feature-settings: 'cv11', 'ss01';
+}
+input[type='number'],
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus: a soft accent ring, never the browser's outline. */
+:focus-visible {
+  outline: 3px solid color-mix(in oklab, var(--color-orange-500) 45%, transparent);
+  outline-offset: 2px;
+}
+
+/* Press: controls give a little under the finger. */
+button:not(:disabled),
+a.rounded-full,
+[role='menuitem'] {
+  transition-property: color, background-color, border-color, box-shadow, opacity, translate, scale, rotate;
+  transition-duration: var(--spring-glide-duration);
+  transition-timing-function: var(--spring-glide);
+}
+button:not(:disabled):active,
+a.rounded-full:active {
+  scale: 0.96;
+  transition-duration: var(--spring-press-duration);
+  transition-timing-function: var(--spring-press);
+}
+[role='switch']:active {
+  scale: 1;
+}
+
+/* Light from above on solid (raised) buttons. */
+:is(button, a):is(.bg-orange-600, .bg-stone-900) {
+  box-shadow: var(--highlight), 0 1px 2px rgb(0 0 0 / 0.14), 0 2px 8px -3px rgb(0 0 0 / 0.2);
+}
+
+/* Surfaces: a hairline ring drawn once plus a soft layered shadow. */
+.surface-raised {
+  box-shadow: var(--shadow-raised);
+}
+
+/* Glass: floating chrome only (menus, popovers, toasts). Nearly opaque: a
+   menu inside the (already blurred) header can't blur what is behind it. */
+.glass {
+  background: color-mix(in oklab, var(--color-surface) 94%, transparent);
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: var(--shadow-floating), inset 0 1px 14px rgb(255 255 255 / 0.06);
+}
+
+/* Menus open on snap from the side they hang off, and settle shut. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 -4px;
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 -2px;
+  }
+}
+.menu-in {
+  transform-origin: top right;
+  animation:
+    menu-in var(--spring-snap-duration) var(--spring-snap),
+    fade var(--fade-in) var(--curve-out);
+}
+.menu-out {
+  transform-origin: top right;
+  animation: menu-out var(--spring-settle-duration) var(--spring-settle) forwards;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A content swap: the old view leaves at once, the new one rises on glide. */
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.swap-in {
+  animation:
+    swap-in var(--spring-glide-duration) var(--spring-glide),
+    fade var(--fade-in) var(--curve-out);
+}
+
+/* Something the person added appears on pop. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 -4px;
+  }
+}
+.pop-in {
+  animation:
+    pop-in var(--spring-pop-duration) var(--spring-pop) both,
+    fade var(--fade-in) var(--curve-out) both;
+}
+
+/* Toasts morph in. */
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    scale: 0.9;
+    translate: 0 8px;
   }
 }
 .toast-in {
-  animation: toast-in 180ms ease-out;
+  animation: toast-in var(--spring-morph-duration) var(--spring-morph);
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
+/* Arrival screens (the landing page) stagger in once: --i is the order. */
 .rise {
-  animation: rise 400ms ease-out both;
+  animation:
+    swap-in var(--spring-pop-duration) var(--spring-pop) both,
+    fade var(--fade-in) var(--curve-out) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+/* A sliding highlight (the step list): it glides to the selected row. */
+.indicator {
+  transition: translate var(--spring-glide-duration) var(--spring-glide);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }

@@ -5,7 +5,7 @@ export const inputClass =
   'w-full rounded-xl border-0 bg-stone-50 px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-200 placeholder:text-stone-400 focus:bg-surface focus:ring-2 focus:ring-orange-500 focus:outline-none'
 
 const variants = {
-  primary: 'bg-orange-600 text-white hover:bg-orange-700 shadow-sm shadow-orange-600/20',
+  primary: 'bg-orange-600 text-white hover:bg-orange-700',
   dark: 'bg-stone-900 text-stone-50 hover:bg-stone-700',
   secondary: 'bg-surface text-stone-800 ring-1 ring-stone-200 hover:bg-stone-50',
   ghost: 'text-stone-600 hover:bg-stone-100',
@@ -33,7 +33,7 @@ export function Button({
 }
 
 export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={`@container rounded-3xl bg-surface p-6 ring-1 ring-stone-200/70 ${className}`}>{children}</div>
+  return <div className={`@container rounded-3xl bg-surface p-6 surface-raised ${className}`}>{children}</div>
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -124,7 +124,7 @@ export function FeatureCard({
         </div>
         <Toggle checked={on} onChange={onToggle} label={title} />
       </div>
-      {on && children && <div className="mt-4 grid gap-4 border-t border-orange-100 pt-4 @lg:grid-cols-3">{children}</div>}
+      {on && children && <div className="pop-in mt-4 grid gap-4 border-t border-orange-100 pt-4 @lg:grid-cols-3">{children}</div>}
     </div>
   )
 }
@@ -168,7 +168,7 @@ export function StepHeader({ step, title, children }: { step: number; title: str
   return (
     <div className="mb-6">
       <p className="text-sm font-semibold text-orange-600">Step {step}</p>
-      <h2 className="mt-1 text-3xl font-bold tracking-tight">{title}</h2>
+      <h2 className="mt-1 text-3xl font-semibold tracking-tight">{title}</h2>
       <p className="mt-2 max-w-2xl text-stone-500">{children}</p>
     </div>
   )

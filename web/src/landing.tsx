@@ -1,5 +1,5 @@
 import { CalendarClock, Gavel, Layers, Rocket, ShieldAlert, ShoppingBag, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { devLogin, type Config } from './api'
 import { ThemeSwitch } from './account'
 
@@ -54,17 +54,17 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
       <main className="relative z-10">
         <section className="mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6 sm:pt-24">
           {failed && <p className="mb-6 inline-block rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">That sign-in didn’t work. Try again.</p>}
-          <p className="text-sm font-semibold tracking-wider text-orange-600 uppercase">A Hack Club You Ship, We Ship tool</p>
-          <h1 className="mt-4 text-5xl leading-[1.05] font-extrabold tracking-tight sm:text-7xl">
+          <p className="rise text-sm font-semibold tracking-wider text-orange-600 uppercase" style={order(0)}>A Hack Club You Ship, We Ship tool</p>
+          <h1 style={order(1)} className="rise mt-4 text-5xl leading-[1.05] font-extrabold tracking-tight sm:text-7xl">
             Your YSWS backend,
             <br />
             <span className="bg-gradient-to-r from-orange-600 to-amber-500 bg-clip-text text-transparent">made to order.</span>
           </h1>
-          <p className="mt-6 max-w-2xl text-lg text-stone-500 sm:text-xl">
+          <p style={order(2)} className="rise mt-6 max-w-2xl text-lg text-stone-500 sm:text-xl">
             Payouts, multipliers, events, a two-reviewer pipeline, fraud checks and a shop. Pick your rules, get a
             ready-to-deploy repo on GitHub, and spend your time on the frontend instead.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div style={order(3)} className="rise mt-8 flex flex-wrap items-center gap-3">
             {signIn ? (
               <a href={signIn} className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-6 py-3 font-semibold text-white shadow-sm shadow-orange-600/20 hover:bg-orange-700">
                 <Rocket className="size-4" /> Start building
@@ -78,8 +78,8 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
 
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="rounded-3xl bg-surface/80 p-6 ring-1 ring-stone-200/70 backdrop-blur">
+            {FEATURES.map(({ icon: Icon, title, text }, i) => (
+              <div key={title} style={order(4 + i)} className="rise rounded-3xl bg-surface p-6 surface-raised">
                 <div className="grid size-10 place-items-center rounded-xl bg-orange-50 text-orange-600">
                   <Icon className="size-5" />
                 </div>
@@ -91,10 +91,10 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
         </section>
 
         <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-          <h2 className="text-2xl font-bold tracking-tight">How it works</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">How it works</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {STEPS.map((step, i) => (
-              <li key={step.title} className="rounded-3xl p-6 ring-1 ring-stone-200/70">
+              <li key={step.title} className="rounded-3xl bg-stone-100/70 p-6">
                 <span className="grid size-8 place-items-center rounded-full bg-stone-900 text-sm font-bold text-stone-50">{i + 1}</span>
                 <p className="mt-4 font-semibold">{step.title}</p>
                 <p className="mt-1 text-sm text-stone-500">{step.text}</p>
@@ -114,4 +114,9 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
       </footer>
     </div>
   )
+}
+
+/** Stagger order for the arrival animation (.rise reads --i). */
+function order(i: number) {
+  return { '--i': i } as CSSProperties
 }
