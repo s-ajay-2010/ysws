@@ -149,3 +149,16 @@ def test_other_mode_needs_an_analysis():
 def test_starter_preview_serves_the_site_files(client):
     data = client.get("/api/starter-preview").json()
     assert "site-config" in data["html"] and "--accent" in data["css"] and "route()" in data["js"]
+
+
+def test_the_limit_is_kept_in_the_database(client, llm, settings, account):
+    # Serverless instances don't share memory, so the count lives in the database.
+    from forge.models import AnalysisUse
+
+    settings.PLATFORM_ANALYSES_PER_HOUR = 1
+    assert _post(client, "/api/review-platform/analyze", {"markdown": DOCS}).status_code == 200
+    assert AnalysisUse.objects.filter(account=account).count() == 1
+    from django.core.cache import cache
+
+    cache.clear()
+    assert _post(client, "/api/review-platform/analyze", {"markdown": DOCS}).status_code == 429

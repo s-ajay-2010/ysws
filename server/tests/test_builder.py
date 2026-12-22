@@ -419,3 +419,24 @@ def test_a_failed_push_names_the_repo_it_left_behind(client, gh, respx_mock):
     )
     assert response.status_code == 502
     assert "me/half was created" in response.json()["detail"]
+
+
+def test_signing_in_again_drops_the_previous_github_connection(client, gh, respx_mock, settings):
+    # A shared browser: whoever signs in next must not inherit the last
+    # person's GitHub token.
+    _connect(client, respx_mock)
+    assert github.SESSION_TOKEN in client.session
+    settings.BUILDER_DEV_LOGIN = True
+    assert _post(client, "/api/auth/dev-login", {}).status_code == 200
+    assert github.SESSION_TOKEN not in client.session
+
+
+def test_repo_owner_must_be_a_github_name(client, gh, respx_mock):
+    _connect(client, respx_mock)
+    for owner in ("../user", "a/b", "", "-x"):
+        response = _post(
+            client,
+            "/api/github/create",
+            {"blueprint": _bp(), "repo": {"owner": owner, "name": "x"}},
+        )
+        assert response.status_code == 400 and response.json()["errors"] == ["repo.owner"], owner

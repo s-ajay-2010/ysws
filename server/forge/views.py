@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
+from datetime import timedelta
 from functools import wraps
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -36,11 +39,13 @@ from django.views.decorators.http import require_GET, require_POST
 
 from forge import github, hca, nda, platform_docs
 from forge.blueprint import REPO_NAME_RE, merged, summary, to_ysws
-from forge.models import Account, Generation
+from forge.models import Account, AnalysisUse, Generation
 from forge.render import as_zip, render
 
 logger = logging.getLogger(__name__)
 MAX_BODY = 256 * 1024
+# A GitHub user or organization name (it goes into an API path).
+GITHUB_LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
 
 def _site_url(request) -> str:
@@ -167,7 +172,9 @@ def _auth_callback_uri(request) -> str:
 
 
 def _sign_in(request, account: Account) -> None:
-    request.session.cycle_key()
+    # Start from an empty session: nothing from whoever used this browser
+    # before (above all their GitHub connection) carries over to this account.
+    request.session.flush()
     request.session[SESSION_ACCOUNT] = account.pk
     Account.objects.filter(pk=account.pk).update(last_login_at=timezone.now())
 
@@ -403,7 +410,7 @@ def github_create(request):
             "Repository names use letters, digits, dots, dashes and underscores.",
             errors=["repo.name"],
         )
-    if not owner:
+    if not GITHUB_LOGIN_RE.match(owner):
         return _error("Pick who owns the repository.", errors=["repo.owner"])
     # One repository at a time per browser: GitHub's API is slow and rate limited.
     lock = f"builder-create:{request.session.session_key}"
@@ -500,11 +507,16 @@ def analyze_platform_view(request):
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("markdown"), str):
         return _error('Send {"markdown": "..."} as JSON.')
-    key = f"builder-analyses:{request.account.pk}"
-    used = cache.get(key, 0)
-    if used >= settings.PLATFORM_ANALYSES_PER_HOUR:
-        return _error("That's a lot of analyses this hour. Try again later.", 429, "busy")
-    cache.set(key, used + 1, 3600)
+    # Counted in the database: every serverless instance shares the limit, and
+    # locking the account row stops parallel requests from slipping past it.
+    with transaction.atomic():
+        Account.objects.select_for_update().filter(pk=request.account.pk).first()
+        since = timezone.now() - timedelta(hours=1)
+        used = AnalysisUse.objects.filter(account=request.account, created_at__gte=since)
+        if used.count() >= settings.PLATFORM_ANALYSES_PER_HOUR:
+            return _error("That's a lot of analyses this hour. Try again later.", 429, "busy")
+        AnalysisUse.objects.create(account=request.account)
+        AnalysisUse.objects.filter(created_at__lt=since - timedelta(days=1)).delete()
     fields = data.get("ship_fields") if isinstance(data.get("ship_fields"), list) else []
     keys = [str(f.get("key")) for f in fields if isinstance(f, dict) and f.get("key")]
     try:

@@ -56,3 +56,10 @@ class Generation(models.Model):
 
     def __str__(self) -> str:
         return f"{self.program_name} ({self.kind})"
+
+
+class AnalysisUse(models.Model):
+    """One review-platform doc analysis, for the per-account hourly limit."""
+
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="analyses")
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
