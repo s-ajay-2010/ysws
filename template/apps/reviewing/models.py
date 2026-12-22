@@ -2,9 +2,9 @@
 
 Each time a project ships it gets one *round*: a pass per stage, in the order
 the program chose (fraud check, first pass, second pass). Passes open one at a
-time; a reviewer claims one, decides it, and the next opens. The first and
-second pass are always done by two different people, and nobody reviews their
-own project.
+time; a reviewer claims one, decides it, and the next opens. Every review
+stage of a round (first pass, second pass, custom reviews) is done by a
+different person, and nobody reviews their own project.
 """
 
 from __future__ import annotations

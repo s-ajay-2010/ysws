@@ -101,6 +101,35 @@ def test_custom_review_stage_sets_the_paid_hours(own, people):  # noqa: F811
     assert LedgerEntry.objects.get(project=project, kind="ship").seconds == 5 * HOUR
 
 
+
+def test_every_review_stage_needs_a_different_reviewer(own, people):  # noqa: F811
+    final = {"key": "final_look", "label": "Final look", "kind": "review"}
+    own.YSWS = parse_spec(
+        _spec(reviews={"mode": "own", "stages": ["first_pass", "second_pass", final]})
+    )
+    project = _project(people["maker"])
+    _ship(project)
+    _do(people["first"], _open_pass(project, "first_pass"))
+    _do(people["second"], _open_pass(project, "second_pass"))
+    look = _open_pass(project, "final_look")
+    for who in ("first", "second"):
+        refused = _api(people[who]).post(f"/api/v1/review/passes/{look.pk}/claim")
+        assert refused.status_code == 403 and "different reviewer" in refused.json()["detail"]
+        queue = _api(people[who]).get("/api/v1/review/queue").json()
+        assert look.pk not in [p["id"] for p in queue]
+    assert _do(people["fraud"], look).status_code == 200
+
+
+def test_checks_may_be_done_by_a_reviewer_of_the_same_round(own, people, make_user):  # noqa: F811
+    check = {"key": "demo_call", "label": "Demo call", "kind": "check"}
+    own.YSWS = parse_spec(
+        _spec(reviews={"mode": "own", "stages": ["first_pass", check, "second_pass"]})
+    )
+    project = _project(people["maker"])
+    _ship(project)
+    _do(people["first"], _open_pass(project, "first_pass"))
+    assert _do(people["first"], _open_pass(project, "demo_call")).status_code == 200
+
 def test_stage_spec_validation():
     with pytest.raises(SpecError) as caught:
         parse_spec(

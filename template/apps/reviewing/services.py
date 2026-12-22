@@ -4,8 +4,9 @@ Rules:
 
 * one pass per stage, in ``reviews.stages`` order; only the earliest undecided
   pass is open;
-* a reviewer can't review their own project, and the first and second pass of
-  a round are done by two different people;
+* a reviewer can't review their own project, and every review stage of a
+  round (first pass, second pass and any custom review) is done by a different
+  person; checks (like the fraud check) may be done by anyone eligible;
 * a claim lasts ``reviews.claim_minutes`` at most, then anyone eligible may
   take it (the panel releases it sooner, when its reviewer closes the tab);
 * approve opens the next pass; approving the last one approves the project and
@@ -31,10 +32,8 @@ from apps.audit.services import REVIEW_DECIDED, record_audit
 from apps.ledger import services as ledger
 from apps.ledger.payouts import clamp_quality
 from apps.projects.models import Project, ProjectState
-from apps.reviewing.models import Decision, PassStatus, ReviewDraft, ReviewPass, Stage
+from apps.reviewing.models import Decision, PassStatus, ReviewDraft, ReviewPass
 from apps.reviews.models import Review, ReviewStatus
-
-PASS_STAGES = (Stage.FIRST_PASS, Stage.SECOND_PASS)
 
 
 def review_stage_keys() -> tuple[str, ...]:
@@ -79,14 +78,15 @@ def start_round(project: Project, review: Review) -> list[ReviewPass]:
 
 
 def _conflicting_pass(review_pass: ReviewPass, reviewer) -> bool:
-    """Has ``reviewer`` already done (or holds) the other first/second pass?"""
-    if review_pass.stage not in PASS_STAGES:
+    """Has ``reviewer`` already done (or holds) another review stage this round?"""
+    stages = review_stage_keys()
+    if review_pass.stage not in stages:
         return False
     return (
         ReviewPass.objects.filter(
             project_id=review_pass.project_id,
             round=review_pass.round,
-            stage__in=PASS_STAGES,
+            stage__in=stages,
             reviewer=reviewer,
         )
         .exclude(pk=review_pass.pk)
@@ -102,7 +102,10 @@ def ineligible_reason(review_pass: ReviewPass, reviewer) -> str:
     if spec is not None and spec.admins_only and not getattr(reviewer, "is_admin_role", False):
         return f"Only admins do the {spec.label.lower()}."
     if _conflicting_pass(review_pass, reviewer):
-        return "You already reviewed this project in this round; a second reviewer must do it."
+        return (
+            "You already reviewed this project in this round; "
+            "each review stage needs a different reviewer."
+        )
     return ""
 
 

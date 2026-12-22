@@ -6,7 +6,7 @@ import { ThemeSwitch } from './account'
 const FEATURES = [
   { icon: Wallet, title: 'Payouts & multipliers', text: 'Currency per approved hour, quality scores, first-ship and streak bonuses that stack.' },
   { icon: CalendarClock, title: 'Limited-time events', text: 'Double-hours weekends or review blitzes, with separate multipliers for ships and reviewers.' },
-  { icon: Gavel, title: 'Your own reviews', text: 'Fraud check, 1st and 2nd pass in any order, two different reviewers, a built-in panel. Or use Ari.' },
+  { icon: Gavel, title: 'Your own reviews', text: 'Fraud check, 1st and 2nd pass in any order, a different reviewer for each review, a built-in panel. Or use Ari.' },
   { icon: ShieldAlert, title: 'Fraud flags', text: 'Suspicious hours, untrusted Hackatime accounts and reused repos flagged before anyone is paid.' },
   { icon: ShoppingBag, title: 'Shop', text: 'Items, stock, orders and fulfilment, paid in your program’s currency.' },
   { icon: Layers, title: 'Ship rules', text: 'Required languages, source files and minimum hours, checked against Hackatime and GitHub.' },

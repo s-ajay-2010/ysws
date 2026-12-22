@@ -124,8 +124,8 @@ def readme(blueprint: dict, ysws: dict) -> str:
         )
         lines += [
             f"- **Reviews:** your own team, in this order: {order}. The first and second",
-            "  pass are always two different reviewers. Reviewers work in the built-in",
-            "  panel at `/review` or through `/api/v1/review/`.",
+            "  pass, and any other review stage, each need a different reviewer. Reviewers",
+            "  work in the built-in panel at `/review` or through `/api/v1/review/`.",
             "- **Reviewer NDA:** reviewers must have signed the current Hack Club NDA"
             " (checked through `NDA_API_BASE`)."
             if rv.get("require_nda")

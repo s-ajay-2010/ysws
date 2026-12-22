@@ -414,8 +414,8 @@ export function ReviewsStep({ bp, update }: Props) {
             <h3 className="font-semibold">Review pipeline</h3>
             <p className="text-sm text-stone-500">
               Drag stages into the order every ship goes through. A <b>check</b> clears or rejects; a <b>review</b> approves
-              with hours and a quality score, asks for changes or rejects. The 1st and 2nd pass are always two different
-              reviewers.
+              with hours and a quality score, asks for changes or rejects. Every review stage needs a different
+              reviewer, so a round with three reviews needs three people.
             </p>
             <div className="mt-4">
               <Palette
