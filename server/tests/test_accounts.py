@@ -17,6 +17,7 @@ from tests.conftest import NDA, signed_in_client
 from tests.test_builder import _bp, _post
 
 pytestmark = pytest.mark.django_db
+TEAM = ["U0REVIEW1", "U0REVIEW2"]
 ISSUER = "https://auth.example.test"
 
 
@@ -201,6 +202,7 @@ def test_reviewer_nda_needs_the_service_url(client, settings):
             "mode": "own",
             "stages": ["fraud", "first_pass", "second_pass"],
             "require_nda": True,
+            "reviewers": TEAM,
         }
     )
     data = _post(client, "/api/validate", {"blueprint": bp}).json()

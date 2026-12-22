@@ -33,7 +33,7 @@ from apps.accounts.models import User, UserRole
 from apps.accounts.permissions import IsActiveUser, IsAdminRole, IsReviewer, IsSelfOrAdmin
 from apps.accounts.roles import CannotChangeOwnRole, ban_user, set_role, unban_user
 from apps.accounts.serializers import BanSerializer, RoleChangeSerializer, UserSerializer
-from apps.accounts.services import sync_user_from_claims
+from apps.accounts.services import grant_listed_reviewer, sync_user_from_claims
 from apps.audit.services import (
     ACCOUNT_UPDATED,
     AUTH_LOGIN_FAILED,
@@ -185,6 +185,7 @@ def callback_view(request: HttpRequest) -> HttpResponse:
         return _fail(request, "account_disabled", "This account has been disabled.", 403)
     if user.is_banned:
         return _fail(request, "account_banned", "This account has been banned.", 403)
+    grant_listed_reviewer(user, request=request)
 
     login(request, user, backend=_BACKEND)
     # login() rotates for a different user; rotate again so a session key that

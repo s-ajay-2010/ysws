@@ -4,7 +4,9 @@ Rules:
 
 * one pass per stage, in ``reviews.stages`` order; only the earliest undecided
   pass is open;
-* a reviewer can't review their own project, and every review stage of a
+* a reviewer can't review their own project (or one shipping a repository
+  they shipped themselves), checked when claiming and again when deciding;
+  and every review stage of a
   round (first pass, second pass and any custom review) is done by a different
   person; checks (like the fraud check) may be done by anyone eligible;
 * a claim lasts ``reviews.claim_minutes`` at most, then anyone eligible may
@@ -95,8 +97,27 @@ def _conflicting_pass(review_pass: ReviewPass, reviewer) -> bool:
     )
 
 
+def _repo_key(url: str) -> str:
+    """A repository URL compared loosely (case, trailing slash, .git, http/https)."""
+    url = (url or "").strip().lower().removesuffix("/").removesuffix(".git")
+    return url.split("://", 1)[-1].removeprefix("www.")
+
+
+def _owns_repo(reviewer, project) -> bool:
+    """Has the reviewer shipped this same repository from their own account?"""
+    key = _repo_key(project.repo_url)
+    if not key:
+        return False
+    return any(
+        _repo_key(url) == key
+        for url in Project.objects.filter(user=reviewer)
+        .exclude(repo_url="")
+        .values_list("repo_url", flat=True)
+    )
+
+
 def ineligible_reason(review_pass: ReviewPass, reviewer) -> str:
-    if review_pass.project.user_id == reviewer.pk:
+    if review_pass.project.user_id == reviewer.pk or _owns_repo(reviewer, review_pass.project):
         return "You can't review your own project."
     spec = settings.YSWS.reviews.stage(review_pass.stage)
     if spec is not None and spec.admins_only and not getattr(reviewer, "is_admin_role", False):
@@ -227,6 +248,9 @@ def decide(pass_id: int, reviewer, data: dict, *, request=None) -> ReviewPass:
         project = Project.objects.select_for_update().get(pk=review_pass.project_id)
         if review_pass.status != PassStatus.CLAIMED or review_pass.reviewer_id != reviewer.pk:
             raise PipelineError("not_yours", "Claim this review before deciding it.")
+        # Checked again here, not only at claim time.
+        if reason := ineligible_reason(review_pass, reviewer):
+            raise PipelineError("not_eligible", reason, 403)
         if project.state != ProjectState.IN_REVIEW:
             raise PipelineError("not_in_review", "This project isn't in review anymore.")
         decision, seconds, quality = _clean_decision(review_pass, data)

@@ -125,7 +125,12 @@ def test_analyses_are_rate_limited(client, llm, settings):
 
 def test_the_plan_goes_into_the_repo():
     bp = _bp()
-    bp["reviews"] = {"mode": "other", "platform": ANALYSIS.model_dump(), "require_nda": False}
+    bp["reviews"] = {
+        "mode": "other",
+        "platform": ANALYSIS.model_dump(),
+        "require_nda": False,
+        "reviewers": ["U0REVIEW1", "U0REVIEW2"],
+    }
     ysws, errors = to_ysws(bp)
     assert errors == []
     assert ysws["reviews"]["mode"] == "own"  # runs its own reviews until it's wired in

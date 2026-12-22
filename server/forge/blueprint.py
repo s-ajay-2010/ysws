@@ -48,6 +48,9 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
         # NDA service (empty = the builder's own NDA_API_BASE).
         "require_nda": True,
         "nda_api_base": "",
+        # The review team (Slack IDs or emails): at least one person per review
+        # stage, since each review stage needs a different reviewer.
+        "reviewers": [],
         # mode "other": another review platform, read from its docs. Holds the
         # analysis (see forge/platform_docs.py), not the docs themselves.
         "platform": None,
@@ -243,8 +246,7 @@ def to_ysws(blueprint: dict) -> tuple[dict, list[str]]:
             )
         else:
             env_block["NDA_API_BASE"] = nda_base
-    if errors:
-        return {}, errors
+    # Keep going: the template's own checks below report everything else too.
     # The payout blocks decide which multipliers are on; their settings stay
     # in "multipliers".
     blocks = bp["payouts"].get("blocks") if isinstance(bp["payouts"], dict) else None

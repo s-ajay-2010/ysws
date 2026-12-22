@@ -23,7 +23,11 @@ def _bp(**overrides) -> dict:
     bp = {
         "program": {"name": "Pixel Forge", "tagline": "Make a pixel thing"},
         "currency": {"name": "Pixels", "symbol": "PX", "per_hour": 8, "max_hours": 40},
-        "reviews": {"mode": "own", "stages": ["first_pass", "fraud", "second_pass"]},
+        "reviews": {
+            "mode": "own",
+            "stages": ["first_pass", "fraud", "second_pass"],
+            "reviewers": ["U0REVIEW1", "reviewer@example.com"],
+        },
         "reviewer_pay": {"enabled": True, "per_review": 3},
         "multipliers": {
             "quality": {"enabled": True, "min": 0.5, "max": 2, "default": 1},
@@ -301,6 +305,7 @@ def _custom_bp():
     bp = _bp()
     bp["reviews"] = {
         "mode": "own",
+        "reviewers": ["U0REVIEW1", "U0REVIEW2"],
         "stages": [
             "fraud",
             "first_pass",
@@ -440,3 +445,17 @@ def test_repo_owner_must_be_a_github_name(client, gh, respx_mock):
             {"blueprint": _bp(), "repo": {"owner": owner, "name": "x"}},
         )
         assert response.status_code == 400 and response.json()["errors"] == ["repo.owner"], owner
+
+
+def test_a_pipeline_needs_a_reviewer_per_review_stage(client):
+    final = {"key": "final_look", "label": "Final look", "kind": "review"}
+    stages = ["fraud", "first_pass", "second_pass", final]
+    short = _bp(reviews={"mode": "own", "stages": stages, "reviewers": ["U0REVIEW1", "U0REVIEW2"]})
+    errors = _post(client, "/api/validate", {"blueprint": short}).json()["errors"]
+    assert any("3 review stages need at least 3 reviewers" in e for e in errors)
+    team = ["U0REVIEW1", "U0REVIEW2", "third@example.com"]
+    enough = _bp(reviews={"mode": "own", "stages": stages, "reviewers": team})
+    assert _post(client, "/api/validate", {"blueprint": enough}).json()["errors"] == []
+    # Duplicates and junk don't count.
+    dupes = _bp(reviews={"mode": "own", "stages": stages, "reviewers": ["U0REVIEW1"] * 3})
+    assert _post(client, "/api/validate", {"blueprint": dupes}).json()["errors"]

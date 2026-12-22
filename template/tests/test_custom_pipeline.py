@@ -130,6 +130,58 @@ def test_checks_may_be_done_by_a_reviewer_of_the_same_round(own, people, make_us
     assert _do(people["first"], _open_pass(project, "demo_call")).status_code == 200
 
 
+def test_spec_needs_a_reviewer_per_review_stage():
+    final = {"key": "final_look", "label": "Final look", "kind": "review"}
+    stages = ["fraud", "first_pass", "second_pass", final]
+    with pytest.raises(SpecError) as short:
+        parse_spec(
+            _spec(reviews={"mode": "own", "stages": stages, "reviewers": ["U0ONE", "u2@x.org"]})
+        )
+    assert any("3 review stages need at least 3 reviewers" in e for e in short.value.errors)
+    with pytest.raises(SpecError) as junk:
+        parse_spec(
+            _spec(
+                reviews={"mode": "own", "stages": stages, "reviewers": ["U0ONE", "U0ONE", "nope"]}
+            )
+        )
+    assert any("isn't a Slack ID" in e for e in junk.value.errors)
+    ok = parse_spec(
+        _spec(reviews={"mode": "own", "stages": stages, "reviewers": ["U0ONE", "U0TWO", "A@X.org"]})
+    )
+    assert ok.reviews.reviewers == ("U0ONE", "U0TWO", "a@x.org")
+    # Older files without the list still load.
+    assert parse_spec(_spec()).reviews.reviewers is None
+
+
+def test_reviewers_cant_review_a_repo_they_shipped(own, people, make_user):  # noqa: F811
+    alt = make_user(slack_id="U0ALT")
+    repo = "https://github.com/first/pixel-weather"
+    _project(people["first"], repo_url=repo, name="Mine")
+    project = _project(alt, repo_url="http://GitHub.com/first/pixel-weather.git/")
+    _ship(project)
+    _do(people["fraud"], _open_pass(project, "fraud"))
+    first = _open_pass(project, "first_pass")
+    refused = _api(people["first"]).post(f"/api/v1/review/passes/{first.pk}/claim")
+    assert refused.status_code == 403 and "your own project" in refused.json()["detail"]
+    queue = _api(people["first"]).get("/api/v1/review/queue").json()
+    assert first.pk not in [p["id"] for p in queue]
+
+
+def test_decide_checks_ownership_again(own, people):  # noqa: F811
+    project = _project(people["maker"])
+    _ship(project)
+    _do(people["fraud"], _open_pass(project, "fraud"))
+    first = _open_pass(project, "first_pass")
+    api = _api(people["first"])
+    assert api.post(f"/api/v1/review/passes/{first.pk}/claim").status_code == 200
+    # The reviewer ships the same repository from their own account meanwhile.
+    _project(people["first"], repo_url=project.repo_url, name="Copy")
+    decided = api.post(
+        f"/api/v1/review/passes/{first.pk}/decide", {"decision": "approve"}, format="json"
+    )
+    assert decided.status_code == 403 and "your own project" in decided.json()["detail"]
+
+
 def test_stage_spec_validation():
     with pytest.raises(SpecError) as caught:
         parse_spec(

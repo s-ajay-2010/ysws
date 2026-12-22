@@ -363,3 +363,47 @@ def test_logout_requires_a_csrf_token(make_user):
     strict = Client(enforce_csrf_checks=True)
     strict.force_login(make_user())
     assert strict.post("/api/v1/auth/logout").status_code == 403
+
+
+@pytest.mark.django_db
+def test_listed_reviewers_are_flagged_once(client, oidc, settings, make_user):
+    from apps.accounts.models import User
+    from apps.accounts.roles import set_reviewer
+    from config.spec import parse_spec
+
+    settings.YSWS = parse_spec(
+        {
+            "reviews": {
+                "mode": "own",
+                "stages": ["first_pass", "second_pass"],
+                "reviewers": ["U123", "other@example.com"],
+            }
+        }
+    )
+    assert _finish(client, oidc).status_code == 302
+    user = User.objects.get(hca_id="hca_kid_1")
+    assert user.is_reviewer
+    # An admin's later choice stands: the list isn't applied again.
+    set_reviewer(actor=make_user(role="admin"), target=user, is_reviewer=False)
+    client.logout()
+    assert _finish(client, oidc).status_code == 302
+    user.refresh_from_db()
+    assert not user.is_reviewer
+
+
+@pytest.mark.django_db
+def test_unlisted_people_are_not_flagged(client, oidc, settings):
+    from apps.accounts.models import User
+    from config.spec import parse_spec
+
+    settings.YSWS = parse_spec(
+        {
+            "reviews": {
+                "mode": "own",
+                "stages": ["first_pass", "second_pass"],
+                "reviewers": ["U0NINE", "U0EIGHT"],
+            }
+        }
+    )
+    assert _finish(client, oidc).status_code == 302
+    assert not User.objects.get(hca_id="hca_kid_1").is_reviewer

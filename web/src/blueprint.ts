@@ -64,7 +64,7 @@ export type Blueprint = {
     hackatime_start_date: string | null
   }
   signin: { allow_signups: boolean; require_verification: boolean }
-  reviews: { mode: 'own' | 'ari' | 'other'; platform: PlatformAnalysis | null; stages: StageEntry[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string }
+  reviews: { mode: 'own' | 'ari' | 'other'; platform: PlatformAnalysis | null; stages: StageEntry[]; claim_minutes: number; draft_minutes: number; require_nda: boolean; nda_api_base: string; reviewers: string[] }
   reviewer_pay: { enabled: boolean; per_review: number }
   multipliers: {
     quality: { enabled: boolean; min: number; max: number; default: number }
@@ -131,4 +131,9 @@ export function loadDraft(defaults: Blueprint): Blueprint {
 
 export function clearDraft() {
   localStorage.removeItem(STORAGE_KEY)
+}
+
+/** How many stages of the pipeline are reviews (each needs its own person). */
+export function reviewStageCount(stages: StageEntry[]): number {
+  return stages.filter((st) => (typeof st === 'string' ? st !== 'fraud' : st.kind === 'review')).length
 }

@@ -140,3 +140,38 @@ def sync_user_from_claims(claims: dict, *, request=None) -> tuple[User, bool]:
                 metadata={"fields": sorted(updates), "request_id": get_request_id()},
             )
         return user, False
+
+
+def grant_listed_reviewer(user: User, *, request=None) -> bool:
+    """Flag ``user`` as a reviewer if ysws.json lists them (``reviews.reviewers``).
+
+    Only once: if an admin has ever changed this account's reviewer flag, their
+    choice stands and the list is not applied again.
+    """
+    from django.conf import settings
+
+    from apps.accounts.roles import set_reviewer
+    from apps.audit.models import AuditEvent
+    from apps.audit.services import ACCOUNT_REVIEWER_CHANGED, _target_fields
+
+    listed = settings.YSWS.reviews.reviewers or ()
+    if user.is_reviewer or not listed:
+        return False
+    ids = {v for v in (user.slack_id, (user.email or "").lower()) if v}
+    if not ids & set(listed):
+        return False
+    target_type, target_id = _target_fields(user)
+    if AuditEvent.objects.filter(
+        action=ACCOUNT_REVIEWER_CHANGED, target_type=target_type, target_id=target_id
+    ).exists():
+        return False
+    set_reviewer(
+        actor=None,
+        target=user,
+        is_reviewer=True,
+        reason="listed in ysws.json (reviews.reviewers)",
+        source=AuditEvent.Source.SYSTEM,
+        request=request,
+    )
+    user.is_reviewer = True
+    return True

@@ -136,6 +136,9 @@ class Reviews:
     draft_minutes: int = 24 * 60
     # Reviewers must have signed the current Hack Club NDA (NDA_API_BASE).
     require_nda: bool = False
+    # The review team, as Slack IDs or emails: they get the reviewer flag when
+    # they sign in. None = not listed (older ysws.json files).
+    reviewers: tuple[str, ...] | None = None
 
     def stage(self, key: str) -> StageSpec | None:
         return next((s for s in self.stage_specs if s.key == key), None)
@@ -387,6 +390,32 @@ def _parse_blocks(errors, raw) -> tuple[PayoutBlock, ...]:
     return tuple(out)
 
 
+_SLACK_ID = re.compile(r"^[UW][A-Z0-9]{2,30}$")
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _parse_reviewers(errors, value) -> tuple[str, ...] | None:
+    """Slack IDs or emails, de-duplicated (emails compared lower-case)."""
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        errors.append("reviews.reviewers: must be a list of Slack IDs or emails")
+        return ()
+    out: list[str] = []
+    for item in value:
+        text = str(item).strip() if isinstance(item, str) else ""
+        if _EMAIL.match(text):
+            text = text.lower()
+        elif not _SLACK_ID.match(text):
+            errors.append(f"reviews.reviewers: {str(item)[:60]!r} isn't a Slack ID or an email")
+            continue
+        if text not in out:
+            out.append(text)
+    if len(out) > 500:
+        errors.append("reviews.reviewers: at most 500")
+    return tuple(out)
+
+
 def parse_spec(data: dict[str, Any]) -> Spec:
     """Validate a decoded ``ysws.json``; raises ``SpecError`` listing every problem."""
     errors: list[str] = []
@@ -402,7 +431,15 @@ def parse_spec(data: dict[str, Any]) -> Spec:
     stages = [st.key for st in stage_specs]
     if mode == "own" and not all(k in stages for k in PASS_STAGES):
         errors.append("reviews.stages: own reviews need both first_pass and second_pass")
+    reviewers = _parse_reviewers(errors, r.get("reviewers"))
+    review_count = sum(1 for st in stage_specs if st.kind == "review")
+    if mode == "own" and reviewers is not None and len(reviewers) < review_count:
+        errors.append(
+            f"reviews.reviewers: {review_count} review stages need at least {review_count} "
+            f"reviewers (each review stage is done by a different person); {len(reviewers)} listed"
+        )
     reviews = Reviews(
+        reviewers=reviewers,
         mode=mode,
         stages=tuple(stages),
         stage_specs=tuple(stage_specs),

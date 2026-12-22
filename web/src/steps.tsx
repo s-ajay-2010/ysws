@@ -14,7 +14,7 @@ import {
   UserCheck,
   Wallet,
 } from 'lucide-react'
-import { STAGE_LABELS, keyFrom, slugify, stageKey, type Blueprint, type FieldType, type Frontend, type PayoutBlock, type ShipField, type StageEntry } from './blueprint'
+import { STAGE_LABELS, keyFrom, reviewStageCount, slugify, stageKey, type Blueprint, type FieldType, type Frontend, type PayoutBlock, type ShipField, type StageEntry } from './blueprint'
 import { useState } from 'react'
 import { Palette, SortableList } from './dnd'
 import { PlatformPanel } from './platform'
@@ -447,6 +447,8 @@ export function ReviewsStep({ bp, update }: Props) {
             </div>
           </Card>
 
+          <ReviewTeam bp={bp} update={update} />
+
           <Card className="mb-6">
             <div className="flex items-start gap-4">
               <div className="min-w-0 flex-1">
@@ -682,3 +684,34 @@ export const STEPS = [
   { key: 'features', label: 'Extras', icon: Plus, Component: FeaturesStep },
   { key: 'site', label: 'Starter site', icon: LayoutTemplate, Component: SiteStep },
 ] as const
+
+function ReviewTeam({ bp, update }: Props) {
+  const needed = reviewStageCount(bp.reviews.stages)
+  const team = bp.reviews.reviewers ?? []
+  const listed = team.length
+  const short = listed < needed
+  return (
+    <Card className="mb-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-semibold">Review team</h3>
+          <p className="text-sm text-stone-500">
+            Slack IDs (best: they stay out of your repository) or Hack Club emails. They become reviewers the first time
+            they sign in. Each review stage needs a different person, and nobody reviews their own project.
+          </p>
+        </div>
+        <span className={`shrink-0 text-sm tabular ${short ? 'font-semibold text-amber-700' : 'text-stone-500'}`}>
+          {listed} / {needed} needed
+        </span>
+      </div>
+      <div className="mt-4">
+        <Tags value={team} placeholder="U0123ABCD, reviewer@hackclub.com" onChange={(v) => update((d) => void (d.reviews.reviewers = v))} />
+      </div>
+      {short && (
+        <p className="pop-in mt-2 text-sm text-amber-700">
+          Your pipeline has {needed} review stage{needed === 1 ? '' : 's'}: add {needed - listed} more reviewer{needed - listed === 1 ? '' : 's'}, or remove a review stage.
+        </p>
+      )}
+    </Card>
+  )
+}
