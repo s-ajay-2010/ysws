@@ -1,6 +1,10 @@
 /* Starter participant site from the YSWS Builder. Change anything you like. */
-:root{--accent:#ec3750;--bg:#fafaf9;--surface:#fff;--text:#1c1917;--muted:#78716c;--line:#e7e5e4;--soft:#f5f5f4;--radius:18px}
-[data-theme=dark]{--bg:#0c0a09;--surface:#1c1917;--text:#fafaf9;--muted:#a8a29e;--line:#292524;--soft:#292524}
+/* Colours: Hack Club's brand palette (hackclub.com/brand). --accent is the
+   program's own colour (Hack Club Red #ec3750 unless the builder set another). */
+:root{--accent:#ec3750;--red:#ec3750;--orange:#ff8c37;--yellow:#f1c40f;--green:#33d6a6;--cyan:#5bc0de;--blue:#338eda;--purple:#a633d6;
+--bg:#f9fafc;--surface:#fff;--text:#1f2d3d;--muted:#5d6b7f;--line:#e0e6ed;--soft:#eef1f5;--ok:#16a37e;--bad:#d42a43;--radius:18px}
+/* Dark: a soft charcoal near Hack Club's own dark (#17171d), not black. */
+[data-theme=dark]{--bg:#1c1d23;--surface:#25262d;--text:#e8ebf0;--muted:#9aa6b8;--line:#34363f;--soft:#2e3038;--ok:#33d6a6;--bad:#f2687b}
 *{box-sizing:border-box}html,body{margin:0}body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
 a{color:var(--accent)}button,input,textarea,select{font:inherit;color:inherit}
 .bar{display:flex;align-items:center;gap:16px;max-width:1080px;margin:auto;padding:14px 20px}
@@ -20,7 +24,7 @@ main{max-width:1080px;margin:auto;padding:20px}.foot{max-width:1080px;margin:40p
 label{display:grid;gap:6px;font-weight:600;font-size:14px;margin-bottom:14px}label small{font-weight:400;color:var(--muted)}
 input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 input[type=checkbox]{width:auto}.check{display:flex;gap:8px;align-items:center;font-weight:600}
-.err{color:#dc2626;font-size:14px}.ok{color:#16a34a}
+.err{color:var(--bad);font-size:14px}.ok{color:var(--ok)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:12px}
 ul.rules{padding-left:18px}table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px solid var(--line)}
 @media(max-width:640px){nav{display:none}}

@@ -102,6 +102,16 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
     [meta, remember, mergeWith],
   )
 
+  // Signed out: stop. Nothing more is sent, and the next sign-in loads afresh.
+  useEffect(() => {
+    if (account) return
+    window.clearTimeout(timer.current)
+    ready.current = false
+    dirty.current = false
+    latest.current = null
+    setBpState(null)
+  }, [account])
+
   // Load: this browser's copy (if it's this account's) against the server's.
   useEffect(() => {
     if (!account || !defaults || ready.current) return
@@ -143,21 +153,28 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
     }
   }, [account, defaults, owner, meta, remember, show, mergeWith, push])
 
+  // The latest helpers, for effects that must run on edits only (not when a
+  // settings reload hands the hook new callbacks).
+  const pushRef = useRef(push)
+  const metaRef = useRef(meta)
+  pushRef.current = push
+  metaRef.current = meta
+
   // Every edit: save here now, and on the server once typing stops.
+  const signedIn = !!account
   useEffect(() => {
-    if (!bp || !ready.current) return
+    if (!bp || !ready.current || !signedIn) return
     saveDraft(bp)
     if (adopting.current) {
       adopting.current = false
       return
     }
     dirty.current = true
-    const m = meta()
-    setDraftMeta({ ...m, editedAt: Date.now() })
+    setDraftMeta({ ...metaRef.current(), editedAt: Date.now() })
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => void push(bp), SAVE_AFTER_MS)
+    timer.current = window.setTimeout(() => void pushRef.current(bp), SAVE_AFTER_MS)
     return () => window.clearTimeout(timer.current)
-  }, [bp, meta, push])
+  }, [bp, signedIn])
 
   // Back to this tab: take a newer copy from another device (merging if this
   // tab has edits of its own waiting).
@@ -189,7 +206,7 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
   // Leaving with an unsaved edit: send it now rather than lose it.
   useEffect(() => {
     const flush = () => {
-      if (dirty.current && latest.current) void push(latest.current, true)
+      if (ready.current && dirty.current && latest.current) void push(latest.current, true)
     }
     window.addEventListener('pagehide', flush)
     return () => window.removeEventListener('pagehide', flush)

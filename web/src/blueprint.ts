@@ -164,6 +164,10 @@ export function withDefaults(saved: Partial<Blueprint>, defaults: Blueprint): Bl
       ? { ...base, ...value }
       : value
   }
+  // The starter site's old default accent becomes today's (Hack Club Red);
+  // a colour someone picked stays as it is.
+  const frontend = out.frontend as { accent?: string } | undefined
+  if (frontend?.accent?.toLowerCase() === '#ea580c') frontend.accent = '#ec3750'
   return out as Blueprint
 }
 

@@ -350,9 +350,12 @@ export default function App() {
   const Current = useMemo(() => (step < CREATE ? STEPS[step].Component : null), [step])
 
   if (failed) return <div className="grid min-h-screen place-items-center text-stone-500">The builder’s server isn’t answering. Try again in a moment.</div>
-  if (!config || !bp) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>
+  const spinner = <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>
+  if (!config) return spinner
+  // Signed out (or not past the NDA): the gate, before anything waits on a draft.
   if (!config.account) return <Landing config={config} onSignedIn={reload} />
   if (config.nda.required && config.nda.signed !== true) return <NdaScreen config={config} onRetry={reload} />
+  if (!bp) return spinner
 
   return (
     <div className="min-h-screen" ref={top}>
