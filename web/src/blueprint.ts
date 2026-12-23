@@ -103,9 +103,31 @@ export function slugify(name: string): string {
 const STORAGE_KEY = 'ysws-builder-blueprint'
 const META_KEY = 'ysws-builder-draft-meta'
 
-/** Whose draft this browser holds, when it was last edited here, and the
- *  server's timestamp for the copy it last saw or saved (ms; 0 = never). */
-export type DraftMeta = { owner: string; editedAt: number; syncedAt: number }
+const BASE_KEY = 'ysws-builder-draft-base'
+
+/** Whose draft this browser holds, when it was last edited here (ms), and the
+ *  server copy it last saw or saved: its time (ms; 0 = never) and its exact
+ *  `updated_at` (what a save says it builds on). */
+export type DraftMeta = { owner: string; editedAt: number; syncedAt: number; syncedIso: string | null }
+
+/** The server copy this browser last synced: the common ancestor for a merge. */
+export function draftBase(): Partial<Blueprint> | null {
+  try {
+    const raw = localStorage.getItem(BASE_KEY)
+    return raw ? (JSON.parse(raw) as Partial<Blueprint>) : null
+  } catch {
+    return null
+  }
+}
+
+export function setDraftBase(base: Partial<Blueprint> | null) {
+  try {
+    if (base) localStorage.setItem(BASE_KEY, JSON.stringify(base))
+    else localStorage.removeItem(BASE_KEY)
+  } catch {
+    /* private mode: merges fall back to "this device wins" */
+  }
+}
 
 export function draftMeta(): DraftMeta | null {
   try {
@@ -158,6 +180,7 @@ export function forgetLocalDraft() {
   try {
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(META_KEY)
+    localStorage.removeItem(BASE_KEY)
   } catch {
     /* nothing to forget */
   }

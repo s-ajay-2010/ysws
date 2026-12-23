@@ -276,7 +276,7 @@ def _send(client, method, body=None):
 def test_a_draft_follows_the_account_to_another_device(account):
     laptop, phone = signed_in_client(account), signed_in_client(account)
     assert laptop.get("/api/draft").json() == {"draft": None}
-    saved = _send(laptop, "PUT", {"blueprint": {"program": {"name": "Pixel Forge"}}})
+    saved = _send(laptop, "PUT", {"blueprint": {"program": {"name": "Pixel Forge"}}, "base": None})
     assert saved.status_code == 200
     draft = phone.get("/api/draft").json()["draft"]
     assert draft["blueprint"]["program"]["name"] == "Pixel Forge" and draft["updated_at"]
@@ -286,7 +286,9 @@ def test_a_draft_follows_the_account_to_another_device(account):
 
 def test_drafts_are_private_and_checked(account):
     other = Account.objects.create(hca_sub="hca-other", email="other@example.com")
-    _send(signed_in_client(other), "PUT", {"blueprint": {"program": {"name": "Secret"}}})
+    _send(
+        signed_in_client(other), "PUT", {"blueprint": {"program": {"name": "Secret"}}, "base": None}
+    )
     mine = signed_in_client(account)
     assert mine.get("/api/draft").json() == {"draft": None}
     assert _send(mine, "PUT", {"blueprint": "nope"}).status_code == 400
@@ -296,3 +298,21 @@ def test_drafts_are_private_and_checked(account):
     # Without the CSRF token, a save is refused.
     raw = mine.put("/api/draft", data="{}", content_type="application/json")
     assert raw.status_code == 403
+
+
+def test_a_save_from_a_stale_copy_gets_the_server_copy_to_merge(account):
+    laptop, phone = signed_in_client(account), signed_in_client(account)
+    first = _send(laptop, "PUT", {"blueprint": {"v": 1}, "base": None}).json()["draft"]
+    # The phone saves on top of that.
+    second = _send(phone, "PUT", {"blueprint": {"v": 2}, "base": first["updated_at"]})
+    assert second.status_code == 200
+    # The laptop still thinks it's building on the first copy: refused, with the phone's.
+    stale = _send(laptop, "PUT", {"blueprint": {"v": 3}, "base": first["updated_at"]})
+    assert stale.status_code == 409 and stale.json()["code"] == "conflict"
+    assert stale.json()["draft"]["blueprint"] == {"v": 2}
+    # Merged and sent again on top of the phone's copy, it goes through.
+    latest = stale.json()["draft"]["updated_at"]
+    merged = _send(laptop, "PUT", {"blueprint": {"v": 23}, "base": latest})
+    assert merged.status_code == 200
+    # Saving as if there were no copy, when there is one, is a conflict too.
+    assert _send(phone, "PUT", {"blueprint": {"v": 9}, "base": None}).status_code == 409

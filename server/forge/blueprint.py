@@ -78,7 +78,7 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
     # The starter participant site generated next to the backend (site/).
     "frontend": {
         "enabled": True,
-        "accent": "#ea580c",
+        "accent": "#ec3750",
         "logo": "",
         "theme": "auto",
         "hero_title": "Build something.|We ship you rewards.",
@@ -130,7 +130,7 @@ def _frontend_errors(fe) -> list[str]:
         return ["frontend: must be an object"]
     errors = []
     if not _HEX.match(str(fe.get("accent") or "")):
-        errors.append("frontend.accent: a colour like #ea580c")
+        errors.append("frontend.accent: a colour like #ec3750")
     if len(str(fe.get("logo") or "")) > 2:
         errors.append("frontend.logo: one or two characters (a letter or an emoji)")
     if fe.get("theme") not in ("auto", "light", "dark"):

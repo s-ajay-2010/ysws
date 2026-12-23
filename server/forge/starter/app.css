@@ -1,5 +1,5 @@
 /* Starter participant site from the YSWS Builder. Change anything you like. */
-:root{--accent:#ea580c;--bg:#fafaf9;--surface:#fff;--text:#1c1917;--muted:#78716c;--line:#e7e5e4;--soft:#f5f5f4;--radius:18px}
+:root{--accent:#ec3750;--bg:#fafaf9;--surface:#fff;--text:#1c1917;--muted:#78716c;--line:#e7e5e4;--soft:#f5f5f4;--radius:18px}
 [data-theme=dark]{--bg:#0c0a09;--surface:#1c1917;--text:#fafaf9;--muted:#a8a29e;--line:#292524;--soft:#292524}
 *{box-sizing:border-box}html,body{margin:0}body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
 a{color:var(--accent)}button,input,textarea,select{font:inherit;color:inherit}

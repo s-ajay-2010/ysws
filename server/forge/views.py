@@ -338,8 +338,11 @@ def _draft_json(draft: Draft | None) -> dict:
 def draft_view(request):
     """The account's work-in-progress blueprint, so it follows them between devices.
 
-    ``GET`` -> ``{draft: {blueprint, updated_at} | null}``; ``PUT {blueprint}``
-    saves it (the latest save wins); ``DELETE`` clears it.
+    ``GET`` -> ``{draft: {blueprint, updated_at} | null}``; ``DELETE`` clears it.
+    ``PUT {blueprint, base}`` saves it only if ``base`` is the ``updated_at`` of
+    the copy on the server (``null`` when there is none). Otherwise another
+    device saved in between: the answer is 409 with the server's copy, which the
+    browser merges with its own and sends again.
     """
     if request.method == "GET":
         return JsonResponse(_draft_json(Draft.objects.filter(account=request.account).first()))
@@ -351,10 +354,24 @@ def draft_view(request):
     data = _body(request)
     if data is None or not isinstance(data.get("blueprint"), dict):
         return _error('Send {"blueprint": {...}} as JSON (at most 256 KB).')
-    draft, _ = Draft.objects.update_or_create(
-        account=request.account,
-        defaults={"blueprint": data["blueprint"], "updated_at": timezone.now()},
-    )
+    base = data.get("base")
+    if base is not None and not isinstance(base, str):
+        return _error('"base" is the updated_at of the copy you started from, or null.')
+    with transaction.atomic():
+        current = Draft.objects.select_for_update().filter(account=request.account).first()
+        if current is not None and current.updated_at.isoformat() != base:
+            return JsonResponse(
+                {
+                    "detail": "Saved on another device in the meantime.",
+                    "code": "conflict",
+                    **_draft_json(current),
+                },
+                status=409,
+            )
+        draft, _ = Draft.objects.update_or_create(
+            account=request.account,
+            defaults={"blueprint": data["blueprint"], "updated_at": timezone.now()},
+        )
     return JsonResponse(_draft_json(draft))
 
 

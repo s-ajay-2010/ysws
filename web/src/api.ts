@@ -5,9 +5,11 @@ let csrf = ''
 export class ApiError extends Error {
   status: number
   errors: string[]
+  body: Record<string, unknown>
   constructor(status: number, body: Record<string, unknown>) {
     super(typeof body.detail === 'string' ? body.detail : `Request failed (${status})`)
     this.status = status
+    this.body = body
     this.errors = Array.isArray(body.errors) ? (body.errors as string[]) : []
   }
 }
@@ -78,8 +80,11 @@ export const logout = () => request('/api/auth/logout', { method: 'POST' }).then
 
 export type ServerDraft = { blueprint: Partial<Blueprint>; updated_at: string }
 export const getDraft = () => request<{ draft: ServerDraft | null }>('/api/draft').then((d) => d.draft)
-export const putDraft = (blueprint: Blueprint, keepalive = false) =>
-  request<{ draft: ServerDraft }>('/api/draft', { method: 'PUT', json: { blueprint }, keepalive }).then((d) => d.draft)
+/** Saves on top of the server copy dated `base` (null: there is none). A 409
+ *  ApiError carries the newer server copy in `body.draft`, to merge with. */
+export const putDraft = (blueprint: Blueprint, base: string | null, keepalive = false) =>
+  request<{ draft: ServerDraft }>('/api/draft', { method: 'PUT', json: { blueprint, base }, keepalive }).then((d) => d.draft)
+export const deleteDraft = () => request('/api/draft', { method: 'DELETE' })
 export const listGenerations = () => request<{ generations: Generation[] }>('/api/generations')
 export const getGeneration = (id: number) => request<Generation & { blueprint: Blueprint }>(`/api/generations/${id}`)
 export const deleteGeneration = (id: number) => request(`/api/generations/${id}`, { method: 'DELETE' })

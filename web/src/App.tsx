@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, X, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountMenu, HistoryPage, NdaScreen } from './account'
 import { Home } from './home'
@@ -279,7 +279,7 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
 export default function App() {
   const [config, setConfig] = useState<Config | null>(null)
   const [failed, setFailed] = useState(false)
-  const { bp, setBp, synced } = useDraft(config?.account ?? null, config?.defaults ?? null)
+  const { bp, setBp, replace, synced, notice, clearNotice } = useDraft(config?.account ?? null, config?.defaults ?? null)
   const [step, setStep] = useState(0)
   const [view, setView] = useState<'home' | 'build' | 'history'>('home')
   const [touring, setTouring] = useState(false)
@@ -315,7 +315,7 @@ export default function App() {
       const into = base[key]
       base[key] = into && typeof into === 'object' && !Array.isArray(into) && value && typeof value === 'object' && !Array.isArray(value) ? { ...into, ...value } : value
     }
-    setBp(base as Blueprint)
+    replace(base as Blueprint)
     setView('build')
     go(0)
   }
@@ -323,7 +323,7 @@ export default function App() {
 
   const startBuilding = (fresh: boolean) => {
     if (fresh && config) {
-      setBp(structuredClone(config.defaults))
+      replace(structuredClone(config.defaults))
     }
     setView('build')
     setStep(0)
@@ -442,6 +442,7 @@ export default function App() {
         </aside>
       </div>
       )}
+      {notice && <MergeToast conflicts={notice.conflicts} onClose={clearNotice} />}
       <ConfirmDialog
         open={confirming !== null}
         title={confirming === 'new' ? 'Start a new backend?' : 'Start over?'}
@@ -462,6 +463,33 @@ export default function App() {
         )}
       </ConfirmDialog>
       <Tour stops={TOUR} open={touring && view === 'build'} onClose={() => setTouring(false)} />
+    </div>
+  )
+}
+
+/** After a merge with another device's edits: what happened, briefly. */
+function MergeToast({ conflicts, onClose }: { conflicts: string[]; onClose: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onClose, conflicts.length ? 9000 : 5000)
+    return () => window.clearTimeout(t)
+  }, [conflicts, onClose])
+  return (
+    <div role="status" className="toast-in glass fixed right-4 bottom-4 z-[90] flex max-w-sm items-start gap-3 rounded-3xl p-4">
+      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-sky-600 text-white">
+        <Check className="size-3.5" />
+      </span>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium">Merged edits from another device</p>
+        {conflicts.length > 0 && (
+          <p className="mt-0.5 text-stone-500">
+            Changed on both, so this device’s version was kept: {conflicts.slice(0, 3).join(', ')}
+            {conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}.
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={onClose} aria-label="Dismiss" className="rounded-full p-1 text-stone-400 hover:text-stone-700">
+        <X className="size-4" />
+      </button>
     </div>
   )
 }
