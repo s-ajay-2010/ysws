@@ -7,10 +7,12 @@ who changed it.
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 
 from apps.accounts.models import User, UserRole
 from apps.audit.models import AuditEvent
@@ -39,32 +41,37 @@ def reviewers_needed() -> int:
     return len(reviews.keys_of_kind("review")) if reviews.mode == "own" else 0
 
 
-def _reviews(*, is_reviewer, role, is_superuser, is_active) -> bool:
-    return bool(is_active) and (bool(is_reviewer) or bool(is_superuser) or role == UserRole.ADMIN)
+# The fields that decide whether someone can review (``User.can_review`` on
+# an active account). Every check of the reviewer floor reads them from here.
+REVIEW_FIELDS = ("is_reviewer", "role", "is_superuser", "is_active")
+
+
+def review_state(user: User) -> dict[str, Any]:
+    return {field: getattr(user, field) for field in REVIEW_FIELDS}
+
+
+def _reviews(user: User) -> bool:
+    return user.is_active and user.can_review
 
 
 def ensure_reviewers_left(target: User, **after: Any) -> None:
     """Refuse a change to ``target`` that takes away their reviewing when the
     others alone couldn't staff every review stage.
 
-    ``after`` holds the new values of ``is_reviewer``, ``role``, ``is_superuser``
-    or ``is_active``. Bans aren't checked: a ban always goes through, so an admin
-    can stop someone at once. Call inside the transaction that makes the change;
-    the other reviewers' rows are locked so two removals can't race past it.
+    ``after`` holds the new values of any of ``REVIEW_FIELDS``; pass all of a
+    change at once so it's judged as a whole. Bans aren't checked: a ban always
+    goes through, so an admin can stop someone at once. Call inside the
+    transaction that makes the change; the other reviewers' rows are locked so
+    two removals can't race past it.
     """
     needed = reviewers_needed()
     if not needed or target.is_banned:
         return
-    now = {
-        "is_reviewer": target.is_reviewer,
-        "role": target.role,
-        "is_superuser": target.is_superuser,
-        "is_active": target.is_active,
-    }
-    if not _reviews(**now) or _reviews(**{**now, **after}):
+    future = copy.copy(target)
+    for field, value in after.items():
+        setattr(future, field, value)
+    if not _reviews(target) or _reviews(future):
         return
-    from django.db.models import Q
-
     others = list(
         User.objects.select_for_update()
         .filter(Q(is_reviewer=True) | Q(role=UserRole.ADMIN) | Q(is_superuser=True))
@@ -99,8 +106,11 @@ def set_role(
     reason: str = "",
     source: str = AuditEvent.Source.WEB,
     request: Any | None = None,
+    floor_checked: bool = False,
 ) -> User:
-    """Change ``target``'s role. ``actor=None`` means the system (migrations, CLI)."""
+    """Change ``target``'s role. ``actor=None`` means the system (migrations, CLI).
+    ``floor_checked``: the caller already ran ``ensure_reviewers_left`` on the
+    whole change (several fields at once)."""
     new_role = UserRole(role)
     if actor is not None and not actor.is_admin_role:
         raise PermissionDenied("Only admins can change roles.")
@@ -114,7 +124,8 @@ def set_role(
         if previous == new_role:
             return locked
 
-        ensure_reviewers_left(locked, role=new_role)
+        if not floor_checked:
+            ensure_reviewers_left(locked, role=new_role)
         locked.role = new_role
         # The admin role carries Django admin access; users do not.
         locked.is_staff = new_role == UserRole.ADMIN or locked.is_superuser
@@ -139,8 +150,10 @@ def set_reviewer(
     reason: str = "",
     source: str = AuditEvent.Source.WEB,
     request: Any | None = None,
+    floor_checked: bool = False,
 ) -> User:
-    """Grant or take away the reviewer flag. Admins may flag themselves."""
+    """Grant or take away the reviewer flag. Admins may flag themselves.
+    ``floor_checked``: as for ``set_role``."""
     if actor is not None and not actor.is_admin_role:
         raise PermissionDenied("Only admins can change who reviews.")
     _require_tier(actor, target)
@@ -149,7 +162,8 @@ def set_reviewer(
         locked = User.objects.select_for_update().get(pk=target.pk)
         if locked.is_reviewer == is_reviewer:
             return locked
-        ensure_reviewers_left(locked, is_reviewer=is_reviewer)
+        if not floor_checked:
+            ensure_reviewers_left(locked, is_reviewer=is_reviewer)
         locked.is_reviewer = is_reviewer
         locked.save(update_fields=["is_reviewer"])
         record_audit(

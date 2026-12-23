@@ -6,7 +6,7 @@ import { Landing } from './landing'
 import { Tour, hasToured, type TourStop } from './tour'
 import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
-import { slugify, stageLabel, type Blueprint } from './blueprint'
+import { slugify, stageLabel, withDefaults, type Blueprint } from './blueprint'
 import { useDraft } from './drafts'
 import { STEPS, type Update } from './steps'
 import { Button, Card, ConfirmDialog, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
@@ -120,7 +120,7 @@ function Preview({ bp, validation, pending, onOpenSite, onGo }: { bp: Blueprint;
               <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
                 {validation.endpoints.map((e) => (
                   <li key={e.method + e.path} className="flex gap-2 text-xs">
-                    <span className="w-16 shrink-0 font-mono font-semibold text-orange-700">{e.method}</span>
+                    <span className="w-16 shrink-0 font-mono font-semibold text-accent-700">{e.method}</span>
                     <span className="truncate font-mono" title={e.what}>{e.path}</span>
                   </li>
                 ))}
@@ -310,12 +310,7 @@ export default function App() {
   const openGeneration = async (id: number) => {
     if (!config) return
     const g = await getGeneration(id)
-    const base = structuredClone(config.defaults) as Record<string, unknown>
-    for (const [key, value] of Object.entries(g.blueprint)) {
-      const into = base[key]
-      base[key] = into && typeof into === 'object' && !Array.isArray(into) && value && typeof value === 'object' && !Array.isArray(value) ? { ...into, ...value } : value
-    }
-    replace(base as Blueprint)
+    replace(withDefaults(g.blueprint as Partial<Blueprint>, config.defaults))
     setView('build')
     go(0)
   }
@@ -329,8 +324,11 @@ export default function App() {
     setStep(0)
     window.scrollTo({ top: 0 })
     // First time in the builder: walk through it once.
-    if (!hasToured()) setTimeout(() => setTouring(true), 350)
+    if (!hasToured()) startTour()
   }
+
+  // After the builder has drawn, so the tour finds what it points at.
+  const startTour = () => setTimeout(() => setTouring(true), 350)
 
   const update: Update = useCallback((fn) => {
     setBp((prev) => {
@@ -356,13 +354,14 @@ export default function App() {
   if (!config.account) return <Landing config={config} onSignedIn={reload} />
   if (config.nda.required && config.nda.signed !== true) return <NdaScreen config={config} onRetry={reload} />
   if (!bp) return spinner
+  const namedDraft = !!bp.program.name.trim()
 
   return (
     <div className="min-h-screen" ref={top}>
       <header className="sticky top-0 z-30 border-b border-stone-200/60 bg-stone-50/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
           <button type="button" onClick={() => setView('home')} className="flex items-center gap-3 rounded-xl" aria-label="Home">
-            <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
+            <span className="grid size-8 place-items-center rounded-xl bg-accent-600 text-sm font-bold text-white">Y</span>
             <span className="text-lg font-semibold tracking-tight whitespace-nowrap">YSWS Builder</span>
           </button>
           {view === 'build' && (
@@ -378,8 +377,8 @@ export default function App() {
           <AccountMenu
             account={config.account}
             onTour={() => {
-              if (view !== 'build') setView('build')
-              setTimeout(() => setTouring(true), 350)
+              setView('build')
+              startTour()
             }}
             onSignedOut={reload}
             onHistory={() => setView('history')}
@@ -392,8 +391,8 @@ export default function App() {
       {view === 'home' ? (
         <Home
           account={config.account}
-          draftName={bp.program.name.trim() ? bp.program.name : null}
-          onNew={() => (bp.program.name.trim() ? setConfirming('new') : startBuilding(true))}
+          draftName={namedDraft ? bp.program.name : null}
+          onNew={() => (namedDraft ? setConfirming('new') : startBuilding(true))}
           onContinue={() => startBuilding(false)}
           onOpen={openGeneration}
           onAll={() => setView('history')}
@@ -416,7 +415,7 @@ export default function App() {
               aria-current={i === step ? 'step' : undefined}
               className={`relative flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium transition ${i === step ? 'text-stone-900' : 'text-stone-500 hover:bg-surface/60'}`}
             >
-              <span className={`grid size-6 place-items-center rounded-full text-xs ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-orange-600 text-white' : 'bg-stone-200 text-stone-500'}`}>
+              <span className={`grid size-6 place-items-center rounded-full text-xs ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-accent-600 text-white' : 'bg-stone-200 text-stone-500'}`}>
                 {i < step ? <Check className="size-3.5" /> : <Icon className="size-3.5" />}
               </span>
               {label}
@@ -456,9 +455,9 @@ export default function App() {
           startBuilding(true)
         }}
       >
-        {bp.program.name.trim() ? (
+        {namedDraft ? (
           <>
-            Your draft <b className="font-medium text-stone-900">{bp.program.name}</b> will be cleared. It’s only saved in this browser, so it can’t be
+            Your draft <b className="font-medium text-stone-900">{bp.program.name}</b> will be cleared on all your devices, and it can’t be
             brought back. Backends you already created stay in your list.
           </>
         ) : (

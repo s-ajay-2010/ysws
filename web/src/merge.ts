@@ -21,20 +21,26 @@ function isObj(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
-/** JSON with object keys sorted, so equal values compare equal. */
-export function stable(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`
-  if (isObj(v)) {
-    return `{${Object.keys(v)
-      .filter((k) => v[k] !== undefined)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stable(v[k])}`)
-      .join(',')}}`
-  }
-  return JSON.stringify(v) ?? 'undefined'
+// JSON with object keys sorted, so equal values compare equal. Memoised per
+// merge: the walk compares the same subtrees again on its way down.
+let memo = new WeakMap<object, string>()
+
+function stable(v: unknown): string {
+  if (typeof v !== 'object' || v === null) return JSON.stringify(v) ?? 'undefined'
+  const cached = memo.get(v)
+  if (cached !== undefined) return cached
+  const out = Array.isArray(v)
+    ? `[${v.map(stable).join(',')}]`
+    : `{${Object.keys(v)
+        .filter((k) => (v as Obj)[k] !== undefined)
+        .sort()
+        .map((k) => `${JSON.stringify(k)}:${stable((v as Obj)[k])}`)
+        .join(',')}}`
+  memo.set(v, out)
+  return out
 }
 
-const same = (a: unknown, b: unknown) => stable(a) === stable(b)
+const same = (a: unknown, b: unknown) => a === b || stable(a) === stable(b)
 
 function identity(item: unknown): string {
   if (typeof item === 'string') return `s:${item}`
@@ -55,7 +61,8 @@ function indexed(list: unknown[]): Map<string, unknown> | null {
 
 /** Did `list` keep the shared items in the same relative order as `base`? */
 function sameOrder(base: string[], list: string[]): boolean {
-  const shared = new Set(base.filter((id) => list.includes(id)))
+  const inList = new Set(list)
+  const shared = new Set(base.filter((id) => inList.has(id)))
   const a = base.filter((id) => shared.has(id))
   const b = list.filter((id) => shared.has(id))
   return a.every((id, i) => id === b[i])
@@ -72,19 +79,15 @@ function mergeLists(base: unknown[], local: unknown[], remote: unknown[], path: 
   const bIds = [...B.keys()]
   const lIds = [...L.keys()]
   const rIds = [...R.keys()]
-  const keep = (id: string) => {
-    const inB = B.has(id)
-    const inL = L.has(id)
-    const inR = R.has(id)
-    if (inL && inR) return true
-    if (!inB) return inL || inR // added on one side
-    return false // removed on one side
-  }
+  // Kept if on both sides, or added on one; gone if removed on either.
+  // (Only called with ids from L or R.)
+  const keep = (id: string) => (L.has(id) && R.has(id)) || !B.has(id)
   // Take this device's order if it reordered; otherwise the server's.
   const primary = sameOrder(bIds, lIds) ? rIds : lIds
   const secondary = primary === rIds ? lIds : rIds
   const order = primary.filter(keep)
-  for (const id of secondary) if (keep(id) && !order.includes(id)) order.push(id)
+  const placed = new Set(order)
+  for (const id of secondary) if (keep(id) && !placed.has(id)) order.push(id)
   return order.map((id) => {
     const inL = L.has(id)
     const inR = R.has(id)
@@ -114,6 +117,7 @@ function walk(base: unknown, local: unknown, remote: unknown, path: string, conf
 }
 
 export function merge3(base: unknown, local: unknown, remote: unknown): MergeResult {
+  memo = new WeakMap()
   const conflicts: string[] = []
   const value = walk(base, local, remote, '', conflicts)
   return { value, conflicts }

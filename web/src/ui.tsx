@@ -1,12 +1,12 @@
 import { Loader2, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 export const inputClass =
-  'w-full rounded-xl border-0 bg-stone-50 px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-200 placeholder:text-stone-400 focus:bg-surface focus:ring-2 focus:ring-orange-500 focus:outline-none'
+  'w-full rounded-xl border-0 bg-stone-50 px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-200 placeholder:text-stone-400 focus:bg-surface focus:ring-2 focus:ring-accent-500 focus:outline-none'
 
 const variants = {
-  primary: 'bg-orange-600 text-white hover:bg-orange-700',
+  primary: 'bg-accent-600 text-white hover:bg-accent-700',
   dark: 'bg-stone-900 text-stone-50 hover:bg-stone-700',
   secondary: 'bg-surface text-stone-800 ring-1 ring-stone-200 hover:bg-stone-50',
   ghost: 'text-stone-600 hover:bg-stone-100',
@@ -94,7 +94,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-orange-600' : 'bg-stone-300'}`}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-accent-600' : 'bg-stone-300'}`}
     >
       <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow transition ${checked ? 'translate-x-5' : ''}`} />
     </button>
@@ -118,16 +118,16 @@ export function FeatureCard({
   children?: ReactNode
 }) {
   return (
-    <div className={`@container rounded-2xl p-5 ring-1 transition ${on ? 'bg-orange-50/60 ring-orange-200' : 'bg-surface ring-stone-200'}`}>
+    <div className={`@container rounded-2xl p-5 ring-1 transition ${on ? 'bg-accent-50/60 ring-accent-200' : 'bg-surface ring-stone-200'}`}>
       <div className="flex items-start gap-4">
-        <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${on ? 'bg-orange-600 text-white' : 'bg-stone-100 text-stone-500'}`}>{icon}</div>
+        <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${on ? 'bg-accent-600 text-white' : 'bg-stone-100 text-stone-500'}`}>{icon}</div>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{title}</p>
           <p className="text-sm text-stone-500">{text}</p>
         </div>
         <Toggle checked={on} onChange={onToggle} label={title} />
       </div>
-      {on && children && <div className="pop-in mt-4 grid gap-4 border-t border-orange-100 pt-4 @lg:grid-cols-3">{children}</div>}
+      {on && children && <div className="pop-in mt-4 grid gap-4 border-t border-accent-100 pt-4 @lg:grid-cols-3">{children}</div>}
     </div>
   )
 }
@@ -146,7 +146,7 @@ export function Tags({ value, onChange, placeholder }: { value: string[]; onChan
     } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-stone-50 px-2 py-2 ring-1 ring-stone-200 focus-within:bg-surface focus-within:ring-2 focus-within:ring-orange-500">
+    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-stone-50 px-2 py-2 ring-1 ring-stone-200 focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent-500">
       {value.map((tag) => (
         <span key={tag} className="flex items-center gap-1 rounded-lg bg-surface px-2 py-0.5 text-sm ring-1 ring-stone-200">
           {tag}
@@ -170,7 +170,7 @@ export function Tags({ value, onChange, placeholder }: { value: string[]; onChan
 export function StepHeader({ step, title, children }: { step: number; title: string; children: ReactNode }) {
   return (
     <div className="mb-6">
-      <p className="text-sm font-semibold text-orange-600">Step {step}</p>
+      <p className="text-sm font-semibold text-accent-600">Step {step}</p>
       <h2 className="mt-1 text-3xl font-semibold tracking-tight">{title}</h2>
       <p className="mt-2 max-w-2xl text-stone-500">{children}</p>
     </div>
@@ -255,4 +255,9 @@ export function ConfirmDialog({
     </div>,
     document.body,
   )
+}
+
+/** Stagger order for an arrival animation (`.rise` reads --i). */
+export function riseOrder(i: number): CSSProperties {
+  return { '--i': i } as CSSProperties
 }

@@ -102,8 +102,26 @@ export function slugify(name: string): string {
 
 const STORAGE_KEY = 'ysws-builder-blueprint'
 const META_KEY = 'ysws-builder-draft-meta'
-
 const BASE_KEY = 'ysws-builder-draft-base'
+
+// localStorage as JSON; private mode or a full quota just means no local copy.
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* no local copy */
+  }
+}
 
 /** Whose draft this browser holds, when it was last edited here (ms), and the
  *  server copy it last saw or saved: its time (ms; 0 = never) and its exact
@@ -111,48 +129,11 @@ const BASE_KEY = 'ysws-builder-draft-base'
 export type DraftMeta = { owner: string; editedAt: number; syncedAt: number; syncedIso: string | null }
 
 /** The server copy this browser last synced: the common ancestor for a merge. */
-export function draftBase(): Partial<Blueprint> | null {
-  try {
-    const raw = localStorage.getItem(BASE_KEY)
-    return raw ? (JSON.parse(raw) as Partial<Blueprint>) : null
-  } catch {
-    return null
-  }
-}
-
-export function setDraftBase(base: Partial<Blueprint> | null) {
-  try {
-    if (base) localStorage.setItem(BASE_KEY, JSON.stringify(base))
-    else localStorage.removeItem(BASE_KEY)
-  } catch {
-    /* private mode: merges fall back to "this device wins" */
-  }
-}
-
-export function draftMeta(): DraftMeta | null {
-  try {
-    const raw = localStorage.getItem(META_KEY)
-    return raw ? (JSON.parse(raw) as DraftMeta) : null
-  } catch {
-    return null
-  }
-}
-
-export function setDraftMeta(meta: DraftMeta) {
-  try {
-    localStorage.setItem(META_KEY, JSON.stringify(meta))
-  } catch {
-    /* private mode: fine */
-  }
-}
-
-export function saveDraft(bp: Blueprint) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(bp))
-  } catch {
-    /* private mode: fine */
-  }
-}
+export const draftBase = () => readJson<Partial<Blueprint>>(BASE_KEY)
+export const setDraftBase = (base: Partial<Blueprint> | null) => writeJson(BASE_KEY, base)
+export const draftMeta = () => readJson<DraftMeta>(META_KEY)
+export const setDraftMeta = (meta: DraftMeta) => writeJson(META_KEY, meta)
+export const saveDraft = (bp: Blueprint) => writeJson(STORAGE_KEY, bp)
 
 /** A saved (possibly older, partial) blueprint laid over today's defaults. */
 export function withDefaults(saved: Partial<Blueprint>, defaults: Blueprint): Blueprint {
@@ -165,29 +146,19 @@ export function withDefaults(saved: Partial<Blueprint>, defaults: Blueprint): Bl
       : value
   }
   // The starter site's old default accent becomes today's (Hack Club Red);
-  // a colour someone picked stays as it is.
+  // a colour someone picked stays as it is. (Mirrors merged() on the server.)
   const frontend = out.frontend as { accent?: string } | undefined
   if (frontend?.accent?.toLowerCase() === '#ea580c') frontend.accent = '#ec3750'
   return out as Blueprint
 }
 
 export function loadDraft(defaults: Blueprint): Blueprint | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? withDefaults(JSON.parse(raw) as Partial<Blueprint>, defaults) : null
-  } catch {
-    return null
-  }
+  const saved = readJson<Partial<Blueprint>>(STORAGE_KEY)
+  return saved ? withDefaults(saved, defaults) : null
 }
 
 export function forgetLocalDraft() {
-  try {
-    localStorage.removeItem(STORAGE_KEY)
-    localStorage.removeItem(META_KEY)
-    localStorage.removeItem(BASE_KEY)
-  } catch {
-    /* nothing to forget */
-  }
+  for (const key of [STORAGE_KEY, META_KEY, BASE_KEY]) writeJson(key, null)
 }
 
 /** How many stages of the pipeline are reviews (each needs its own person). */

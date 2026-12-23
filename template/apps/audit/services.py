@@ -90,6 +90,14 @@ def _target_fields(target: models.Model | None) -> tuple[str, str]:
     return f"{meta.app_label}.{meta.model_name}", str(target.pk)
 
 
+def has_audit_event(action: str, target: models.Model) -> bool:
+    """Has ``action`` ever been recorded against ``target``?"""
+    target_type, target_id = _target_fields(target)
+    return AuditEvent.objects.filter(
+        action=action, target_type=target_type, target_id=target_id
+    ).exists()
+
+
 def record_audit(
     action: str,
     *,

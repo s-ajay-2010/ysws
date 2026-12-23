@@ -390,7 +390,8 @@ def _parse_blocks(errors, raw) -> tuple[PayoutBlock, ...]:
     return tuple(out)
 
 
-_SLACK_ID = re.compile(r"^[UW][A-Z0-9]{2,30}$")
+# A Slack user ID (shared with the reviewer NDA check).
+SLACK_ID_RE = re.compile(r"^[UW][A-Z0-9]{2,30}$")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -406,7 +407,7 @@ def _parse_reviewers(errors, value) -> tuple[str, ...] | None:
         text = str(item).strip() if isinstance(item, str) else ""
         if _EMAIL.match(text):
             text = text.lower()
-        elif not _SLACK_ID.match(text):
+        elif not SLACK_ID_RE.match(text):
             errors.append(f"reviews.reviewers: {str(item)[:60]!r} isn't a Slack ID or an email")
             continue
         if text not in out:
@@ -432,12 +433,6 @@ def parse_spec(data: dict[str, Any]) -> Spec:
     if mode == "own" and not all(k in stages for k in PASS_STAGES):
         errors.append("reviews.stages: own reviews need both first_pass and second_pass")
     reviewers = _parse_reviewers(errors, r.get("reviewers"))
-    review_count = sum(1 for st in stage_specs if st.kind == "review")
-    if mode == "own" and reviewers is not None and len(reviewers) < review_count:
-        errors.append(
-            f"reviews.reviewers: {review_count} review stages need at least {review_count} "
-            f"reviewers (each review stage is done by a different person); {len(reviewers)} listed"
-        )
     reviews = Reviews(
         reviewers=reviewers,
         mode=mode,
@@ -463,6 +458,12 @@ def parse_spec(data: dict[str, Any]) -> Spec:
         ),
         require_nda=_bool(errors, "reviews.require_nda", r.get("require_nda"), False),
     )
+    needed = len(reviews.keys_of_kind("review"))
+    if mode == "own" and reviewers is not None and len(reviewers) < needed:
+        errors.append(
+            f"reviews.reviewers: {needed} review stages need at least {needed} reviewers "
+            f"(each review stage is done by a different person); {len(reviewers)} listed"
+        )
 
     p = _section(errors, data, "reviewer_pay")
     reviewer_pay = ReviewerPay(

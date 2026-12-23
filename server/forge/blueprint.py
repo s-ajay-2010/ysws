@@ -87,6 +87,7 @@ DEFAULT_BLUEPRINT: dict[str, Any] = {
     },
 }
 
+OLD_DEFAULT_ACCENT = "#ea580c"
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 REPO_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
@@ -119,6 +120,10 @@ def merged(blueprint: dict) -> dict:
                         out[key][sub] = sub_value
         else:
             out[key] = value
+    # The starter site's old default accent becomes today's (Hack Club Red); a
+    # colour someone picked stays. (web/src/blueprint.ts withDefaults mirrors this.)
+    if str(out["frontend"].get("accent") or "").lower() == OLD_DEFAULT_ACCENT:
+        out["frontend"]["accent"] = DEFAULT_BLUEPRINT["frontend"]["accent"]
     return out
 
 

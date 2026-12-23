@@ -2,7 +2,7 @@
    soft charcoal (near Hack Club's own dark, lifted for comfort). Scoped to
    <body class="panel-page"> so the participant site keeps its own theme. */
 body.panel-page{
---hc-red:#ec3750;--hc-red-hover:#f0566b;--hc-orange:#ff8c37;--hc-yellow:#f1c40f;--hc-green:#33d6a6;--hc-cyan:#5bc0de;--hc-blue:#338eda;--hc-purple:#a633d6;--hc-muted:#8492a6;
+--hc-red:#ec3750;--hc-red-hover:#f0566b;--hc-orange:#ff8c37;--hc-yellow:#f1c40f;--hc-green:#33d6a6;--hc-blue:#338eda;
 --bg:#1c1d23;--nav:#17171d;--card:#25262d;--raised:#2e3038;--sunken:#1f2026;--line:#34363f;--line-strong:#454854;
 --text:#e8ebf0;--text-soft:#c9d2dd;--muted:#9aa6b8;--faint:#7c8799;--hl:var(--hc-yellow);--bad-text:#ff8a9b;
 --or:var(--hc-red);--dk:var(--raised);--gr:var(--hc-green);--gy:var(--raised);
@@ -11,8 +11,8 @@ background:var(--bg);color:var(--text);color-scheme:dark}
 .panel h1{font-weight:400;font-size:40px;margin:6px 0 18px}
 .panel h2{font-weight:400;font-size:26px;margin-bottom:10px}
 .tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}
-.tabs a{background:var(--raised);color:var(--text-soft);border-radius:20px;padding:6px 18px;font-size:20px;text-decoration:none}
-.tabs a.on{background:var(--hc-red);color:#fff}
+.tabs a{background:var(--raised);color:var(--muted);border-radius:20px;padding:6px 18px;font-size:20px;text-decoration:none}
+.tabs a:hover{color:var(--text)}.tabs a.on{background:var(--hc-red);color:#fff}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-bottom:22px}
 .stat{background:var(--card);border-radius:12px;padding:18px 20px}
 .stat b{display:block;font-size:44px;font-weight:400;color:var(--hl)}
@@ -36,9 +36,10 @@ td small{display:block;opacity:.75;font-size:14px}
 td.addr{max-width:220px;font-size:15px}
 td.acts{white-space:nowrap}
 .badge{display:inline-block;border-radius:14px;padding:2px 12px;font-size:15px;background:var(--raised)}
-.badge.pending{background:var(--hc-orange)}.badge.fulfilled{background:var(--hc-green)}.badge.refunded{background:var(--hc-blue)}
+/* Status colours; the light ones carry dark ink so labels stay readable. */
+.badge.pending{background:var(--hc-orange);color:#3f1d02}.badge.fulfilled{background:var(--hc-green);color:#0d3b2e}.badge.refunded{background:var(--hc-blue);color:#fff}
 .pb{display:inline-block;border:0;border-radius:8px;background:var(--raised);color:#fff;font:inherit;font-size:16px;padding:3px 12px;margin-right:6px;cursor:pointer;text-decoration:none}
-.pb.ok{background:var(--hc-green)}.pb.bad{background:var(--hc-red)}
+.pb.ok{background:var(--hc-green);color:#0d3b2e}.pb.bad{background:var(--hc-red);color:#fff}
 .pb:disabled{opacity:.5;cursor:not-allowed}
 .pager{display:flex;gap:18px;align-items:center;justify-content:center;margin:18px 0;font-size:18px}
 .pager a{color:var(--hl)}
@@ -59,8 +60,7 @@ td.bal{white-space:nowrap;color:var(--hl)}
 #ud select{background:var(--sunken);border:2px solid var(--line-strong);border-radius:6px;color:var(--text);font:inherit;font-size:20px;padding:2px 8px}
 #ud .ud-amount{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 6px;font-size:28px;color:var(--hc-red)}
 #ud #ud-bal{width:170px;background:var(--sunken);border:2px solid var(--line-strong);border-radius:6px;color:var(--hl);font:inherit;font-size:28px;text-align:center;padding:0 8px;outline:0}
-#ud .err{min-height:1.2em;margin:6px 0 0;color:var(--bad-text);font-size:18px}
-#ud [hidden]{display:none}
+#ud .err,#ud [hidden]{display:none}
 #ud .ud-h{margin:14px 0 4px;font-size:20px;color:var(--muted);text-align:left}
 #ud .ud-two{display:flex;gap:6px}
 #ud .ud-two input{flex:1;min-width:0}
@@ -108,13 +108,9 @@ td.bal{white-space:nowrap;color:var(--hl)}
 /* The site's shared pieces, in the panel's colours. */
 body.panel-page nav{background:var(--nav);border-bottom:1px solid var(--line)}
 body.panel-page nav a{color:var(--text-soft)}body.panel-page nav a:hover{color:var(--text)}body.panel-page nav a.on{color:var(--hc-red)}
-body.panel-page .tabs a{color:var(--muted)}body.panel-page .tabs a:hover{color:var(--text)}body.panel-page .tabs a.on{color:#fff}
 body.panel-page :focus-visible{outline:3px solid rgba(236,55,80,.45);outline-offset:2px}
 body.panel-page input,body.panel-page select,body.panel-page textarea{accent-color:var(--hc-red)}
 body.panel-page .filters button:hover,body.panel-page .pb:not(:disabled):hover{filter:brightness(1.08)}
-/* Status colours: light ones carry dark ink so the label stays readable. */
-body.panel-page .badge.pending{color:#3f1d02}body.panel-page .badge.fulfilled{color:#0d3b2e}body.panel-page .badge.refunded{color:#fff}
-body.panel-page .pb.ok{color:#0d3b2e}body.panel-page .pb.bad{color:#fff}
 body.panel-page .msg{background:var(--raised);color:var(--text)}
 body.panel-page .msg.error{background:rgba(236,55,80,.16);color:var(--bad-text)}
 body.panel-page .msg.success{background:rgba(51,214,166,.14);color:#6fe3c1}
@@ -126,8 +122,6 @@ body.panel-page .acct-menu form{border-top-color:var(--line)}
 /* Pop-ups (user editor, shop item editor, fulfil): a raised card, not parchment. */
 body.panel-page .mb{background:var(--card);border:1px solid var(--line-strong);border-radius:28px;color:var(--text);box-shadow:0 20px 48px -20px rgba(0,0,0,.6)}
 body.panel-page .mb label.up,body.panel-page .mb p.up{color:var(--text)}
-body.panel-page .mb textarea,body.panel-page .mb input[type=text],body.panel-page .mb input[type=number],body.panel-page .mb input:not([type]){background:var(--sunken);border-color:var(--line-strong);color:var(--text)}
-body.panel-page .mb textarea::placeholder{color:var(--faint)}
 body.panel-page .mb .sv{border-color:var(--hc-red);color:#fff;background:var(--hc-red)}
 /* Shop item cards. */
 body.panel-page .pj .img{background:var(--sunken);border-color:var(--line);color:var(--muted)}
@@ -135,6 +129,5 @@ body.panel-page .pj .ds{background:var(--card);color:var(--text-soft)}
 body.panel-page .pj .bt button{background:var(--raised);color:var(--text-soft)}
 body.panel-page .pj.new{background:transparent;border:2px dashed var(--line-strong);color:var(--muted)}
 body.panel-page .sm{background:var(--raised);color:var(--text)}body.panel-page .sm:hover{background:var(--line-strong)}
-body.panel-page .si .sm.ed{background:var(--hc-red);color:#fff}
-body.panel-page .mb input[type=text],body.panel-page .mb input[type=email],body.panel-page .mb input[type=number],body.panel-page .mb input[type=url],body.panel-page .mb select{background:var(--sunken);border-color:var(--line-strong);color:var(--text)}
+body.panel-page .mb textarea,body.panel-page .mb input:not([type]),body.panel-page .mb input[type=text],body.panel-page .mb input[type=email],body.panel-page .mb input[type=number],body.panel-page .mb input[type=url],body.panel-page .mb select{background:var(--sunken);border-color:var(--line-strong);color:var(--text)}
 body.panel-page .mb input::placeholder,body.panel-page .mb textarea::placeholder,body.panel-page #ud input::placeholder{color:var(--faint)}

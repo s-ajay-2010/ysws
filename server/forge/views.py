@@ -339,8 +339,9 @@ def draft_view(request):
     """The account's work-in-progress blueprint, so it follows them between devices.
 
     ``GET`` -> ``{draft: {blueprint, updated_at} | null}``; ``DELETE`` clears it.
-    ``PUT {blueprint, base}`` saves it only if ``base`` is the ``updated_at`` of
-    the copy on the server (``null`` when there is none). Otherwise another
+    ``PUT {blueprint, base}`` -> ``{draft: {updated_at}}`` saves it only if
+    ``base`` is the ``updated_at`` of the copy on the server (``null`` when
+    there is none). Otherwise another
     device saved in between: the answer is 409 with the server's copy, which the
     browser merges with its own and sends again.
     """
@@ -348,7 +349,7 @@ def draft_view(request):
         return JsonResponse(_draft_json(Draft.objects.filter(account=request.account).first()))
     if request.method == "DELETE":
         Draft.objects.filter(account=request.account).delete()
-        return JsonResponse({"draft": None})
+        return JsonResponse(_draft_json(None))
     if request.method != "PUT":
         return _error("Method not allowed.", 405, "method")
     data = _body(request)
@@ -368,11 +369,12 @@ def draft_view(request):
                 },
                 status=409,
             )
-        draft, _ = Draft.objects.update_or_create(
-            account=request.account,
-            defaults={"blueprint": data["blueprint"], "updated_at": timezone.now()},
-        )
-    return JsonResponse(_draft_json(draft))
+        draft = current or Draft(account=request.account)
+        draft.blueprint = data["blueprint"]
+        draft.updated_at = timezone.now()
+        draft.save()
+    # The browser has the blueprint it sent: answer with the new timestamp only.
+    return JsonResponse({"draft": {"updated_at": draft.updated_at.isoformat()}})
 
 
 # -- GitHub ----------------------------------------------------------------------------
@@ -567,7 +569,7 @@ def analyze_platform_view(request):
         if used.count() >= settings.PLATFORM_ANALYSES_PER_HOUR:
             return _error("That's a lot of analyses this hour. Try again later.", 429, "busy")
         AnalysisUse.objects.create(account=request.account)
-        AnalysisUse.objects.filter(created_at__lt=since - timedelta(days=1)).delete()
+        AnalysisUse.objects.filter(account=request.account, created_at__lt=since).delete()
     fields = data.get("ship_fields") if isinstance(data.get("ship_fields"), list) else []
     keys = [str(f.get("key")) for f in fields if isinstance(f, dict) and f.get("key")]
     try:

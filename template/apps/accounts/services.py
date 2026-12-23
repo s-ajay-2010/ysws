@@ -152,7 +152,7 @@ def grant_listed_reviewer(user: User, *, request=None) -> bool:
 
     from apps.accounts.roles import set_reviewer
     from apps.audit.models import AuditEvent
-    from apps.audit.services import ACCOUNT_REVIEWER_CHANGED, _target_fields
+    from apps.audit.services import ACCOUNT_REVIEWER_CHANGED, has_audit_event
 
     listed = settings.YSWS.reviews.reviewers or ()
     if user.is_reviewer or not listed:
@@ -160,10 +160,7 @@ def grant_listed_reviewer(user: User, *, request=None) -> bool:
     ids = {v for v in (user.slack_id, (user.email or "").lower()) if v}
     if not ids & set(listed):
         return False
-    target_type, target_id = _target_fields(user)
-    if AuditEvent.objects.filter(
-        action=ACCOUNT_REVIEWER_CHANGED, target_type=target_type, target_id=target_id
-    ).exists():
+    if has_audit_event(ACCOUNT_REVIEWER_CHANGED, user):
         return False
     set_reviewer(
         actor=None,

@@ -51,7 +51,7 @@ export function SortableList<T>({
       }}
       onDragLeave={() => setOver((o) => (o === index ? null : o))}
       onDrop={(e) => drop(e, index)}
-      className={`rounded-full transition-all ${over === index ? 'my-1 h-2 bg-orange-500' : 'h-2'}`}
+      className={`rounded-full transition-all ${over === index ? 'my-1 h-2 bg-accent-500' : 'h-2'}`}
     />
   )
 
@@ -121,9 +121,9 @@ export function Palette({ items, onAdd }: { items: { id: string; label: string; 
             e.dataTransfer.setData('application/x-palette', p.id)
           }}
           onClick={() => onAdd(p.id)}
-          className="inline-flex cursor-grab items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm font-medium ring-1 ring-stone-200 transition hover:ring-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex cursor-grab items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm font-medium ring-1 ring-stone-200 transition hover:ring-accent-400 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Plus className="size-3.5 text-orange-600" /> {p.label}
+          <Plus className="size-3.5 text-accent-600" /> {p.label}
         </button>
       ))}
     </div>

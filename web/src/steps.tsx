@@ -317,7 +317,7 @@ export function EventsStep({ bp, update }: Props) {
           <button
             type="button"
             onClick={addEvent}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-200 py-4 text-sm font-medium text-stone-500 hover:border-orange-300 hover:text-orange-700"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-200 py-4 text-sm font-medium text-stone-500 hover:border-accent-300 hover:text-accent-700"
           >
             <Plus className="size-4" /> Add an event
           </button>
@@ -399,7 +399,7 @@ export function ReviewsStep({ bp, update }: Props) {
             key={mode}
             type="button"
             onClick={() => update((d) => void (d.reviews.mode = mode))}
-            className={`rounded-2xl p-5 text-left ring-1 transition ${bp.reviews.mode === mode ? 'bg-stone-900 text-stone-50 ring-stone-900' : 'bg-surface ring-stone-200 hover:ring-orange-300'}`}
+            className={`rounded-2xl p-5 text-left ring-1 transition ${bp.reviews.mode === mode ? 'bg-stone-900 text-stone-50 ring-stone-900' : 'bg-surface ring-stone-200 hover:ring-accent-300'}`}
           >
             <p className="font-semibold">{title}</p>
             <p className={`mt-1 text-sm ${bp.reviews.mode === mode ? 'text-stone-300' : 'text-stone-500'}`}>{text}</p>
@@ -701,7 +701,7 @@ function ReviewTeam({ bp, update }: Props) {
             won’t let admins remove reviewers below this number.
           </p>
         </div>
-        <span className={`shrink-0 text-sm tabular ${short ? 'font-semibold text-amber-700' : 'text-stone-500'}`}>
+        <span className={`shrink-0 text-sm tabular-nums ${short ? 'font-semibold text-amber-700' : 'text-stone-500'}`}>
           {listed} / {needed} needed
         </span>
       </div>

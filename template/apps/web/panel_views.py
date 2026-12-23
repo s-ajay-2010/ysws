@@ -266,8 +266,15 @@ def _save_user(request: HttpRequest) -> None:
         with transaction.atomic():
             locked = User.objects.select_for_update().get(pk=target.pk)
             changed = [f for f in form.changed_data if f in UserPanelForm.Meta.fields]
-            if "is_active" in changed and not data["is_active"]:
-                ensure_reviewers_left(locked, is_active=False)
+            # The reviewer floor, judged on the whole edit at once (role,
+            # reviewer flag, enabled, superuser), not field by field.
+            ensure_reviewers_left(
+                locked,
+                role=data["role"],
+                is_reviewer=data["is_reviewer"],
+                is_active=data["is_active"],
+                is_superuser=access.get("is_superuser", locked.is_superuser),
+            )
             if changed:
                 # Only the edited columns: role and ban state are written below,
                 # from the locked row, not from the copy read before the lock.
@@ -281,7 +288,12 @@ def _save_user(request: HttpRequest) -> None:
                 )
             if data["role"] != locked.role:
                 set_role(
-                    actor=actor, target=locked, role=data["role"], reason="panel", request=request
+                    actor=actor,
+                    target=locked,
+                    role=data["role"],
+                    reason="panel",
+                    request=request,
+                    floor_checked=True,
                 )
             if data["is_reviewer"] != locked.is_reviewer:
                 set_reviewer(
@@ -290,6 +302,7 @@ def _save_user(request: HttpRequest) -> None:
                     is_reviewer=data["is_reviewer"],
                     reason="panel",
                     request=request,
+                    floor_checked=True,
                 )
             if access:
                 User.objects.filter(pk=locked.pk).update(**access)

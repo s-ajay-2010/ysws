@@ -459,3 +459,10 @@ def test_a_pipeline_needs_a_reviewer_per_review_stage(client):
     # Duplicates and junk don't count.
     dupes = _bp(reviews={"mode": "own", "stages": stages, "reviewers": ["U0REVIEW1"] * 3})
     assert _post(client, "/api/validate", {"blueprint": dupes}).json()["errors"]
+
+
+def test_the_old_default_accent_becomes_hack_club_red():
+    from forge.blueprint import merged
+
+    assert merged({"frontend": {"accent": "#EA580C"}})["frontend"]["accent"] == "#ec3750"
+    assert merged({"frontend": {"accent": "#123456"}})["frontend"]["accent"] == "#123456"

@@ -105,3 +105,14 @@ def test_django_admin_form_shows_the_problem(two_stages, make_user):
 
 def test_refusal_is_a_permission_error():
     assert issubclass(TooFewReviewers, PermissionDenied)
+
+
+def test_the_panel_judges_the_whole_edit(two_stages, client, make_user):
+    # Demoting an admin while making them a reviewer keeps them reviewing:
+    # judged as one change, it goes through.
+    acting = make_user(role="admin")
+    other_admin = make_user(role="admin")
+    client.force_login(acting)
+    client.post("/admin/users/", _user_post(other_admin, role="user", is_reviewer="on"))
+    other_admin.refresh_from_db()
+    assert other_admin.role == "user" and other_admin.is_reviewer

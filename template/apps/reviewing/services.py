@@ -31,6 +31,7 @@ from django.utils import timezone
 from django_fsm import TransitionNotAllowed
 
 from apps.audit.services import REVIEW_DECIDED, record_audit
+from apps.integrations.github import GitHubError, parse_repo_url
 from apps.ledger import services as ledger
 from apps.ledger.payouts import clamp_quality
 from apps.projects.models import Project, ProjectState
@@ -79,50 +80,59 @@ def start_round(project: Project, review: Review) -> list[ReviewPass]:
     return passes
 
 
-def _conflicting_pass(review_pass: ReviewPass, reviewer) -> bool:
-    """Has ``reviewer`` already done (or holds) another review stage this round?"""
-    stages = review_stage_keys()
-    if review_pass.stage not in stages:
-        return False
-    return (
-        ReviewPass.objects.filter(
-            project_id=review_pass.project_id,
-            round=review_pass.round,
-            stage__in=stages,
-            reviewer=reviewer,
-        )
-        .exclude(pk=review_pass.pk)
-        .exclude(status=PassStatus.SKIPPED)
-        .exists()
-    )
+@dataclass(frozen=True, slots=True)
+class ReviewerContext:
+    """What eligibility needs to know about one reviewer, read once: the
+    repositories they shipped and the review-stage passes they did or hold
+    (``(project_id, round) -> pass ids``)."""
+
+    own_repos: frozenset[tuple[str, str]]
+    reviewed: dict[tuple[int, int], set[int]]
 
 
-def _repo_key(url: str) -> str:
-    """A repository URL compared loosely (case, trailing slash, .git, http/https)."""
-    url = (url or "").strip().lower().removesuffix("/").removesuffix(".git")
-    return url.split("://", 1)[-1].removeprefix("www.")
+def _repo_key(url: str) -> tuple[str, str] | None:
+    """``(owner, repo)`` of a GitHub repository URL, lower-cased; None if not one."""
+    try:
+        ref = parse_repo_url(url)
+    except GitHubError:
+        return None
+    return ref.owner.lower(), ref.repo.lower()
 
 
-def _owns_repo(reviewer, project) -> bool:
-    """Has the reviewer shipped this same repository from their own account?"""
-    key = _repo_key(project.repo_url)
-    if not key:
-        return False
-    return any(
-        _repo_key(url) == key
-        for url in Project.objects.filter(user=reviewer)
+def reviewer_context(reviewer, project_ids=None) -> ReviewerContext:
+    urls = (
+        Project.objects.filter(user=reviewer)
         .exclude(repo_url="")
         .values_list("repo_url", flat=True)
     )
+    passes = ReviewPass.objects.filter(reviewer=reviewer, stage__in=review_stage_keys()).exclude(
+        status=PassStatus.SKIPPED
+    )
+    if project_ids is not None:
+        passes = passes.filter(project_id__in=project_ids)
+    reviewed: dict[tuple[int, int], set[int]] = {}
+    for pk, project_id, round_ in passes.values_list("pk", "project_id", "round"):
+        reviewed.setdefault((project_id, round_), set()).add(pk)
+    return ReviewerContext(
+        own_repos=frozenset(k for k in map(_repo_key, urls) if k), reviewed=reviewed
+    )
 
 
-def ineligible_reason(review_pass: ReviewPass, reviewer) -> str:
-    if review_pass.project.user_id == reviewer.pk or _owns_repo(reviewer, review_pass.project):
+def ineligible_reason(
+    review_pass: ReviewPass, reviewer, context: ReviewerContext | None = None
+) -> str:
+    """Why ``reviewer`` may not take this pass ("" if they may). Pass a
+    ``reviewer_context`` when checking many passes, to read it only once."""
+    ctx = context or reviewer_context(reviewer, [review_pass.project_id])
+    project = review_pass.project
+    if project.user_id == reviewer.pk or _repo_key(project.repo_url) in ctx.own_repos:
         return "You can't review your own project."
     spec = settings.YSWS.reviews.stage(review_pass.stage)
     if spec is not None and spec.admins_only and not getattr(reviewer, "is_admin_role", False):
         return f"Only admins do the {spec.label.lower()}."
-    if _conflicting_pass(review_pass, reviewer):
+    # Each review stage of a round needs a different reviewer.
+    others = ctx.reviewed.get((review_pass.project_id, review_pass.round), set()) - {review_pass.pk}
+    if spec is not None and spec.kind == "review" and others:
         return (
             "You already reviewed this project in this round; "
             "each review stage needs a different reviewer."
@@ -147,7 +157,11 @@ def queue_for(reviewer, *, stage: str | None = None):
     )
     if stage:
         qs = qs.filter(stage=stage)
-    return [p for p in qs if p.reviewer_id == reviewer.pk or not ineligible_reason(p, reviewer)]
+    passes = list(qs)
+    ctx = reviewer_context(reviewer, {p.project_id for p in passes})
+    return [
+        p for p in passes if p.reviewer_id == reviewer.pk or not ineligible_reason(p, reviewer, ctx)
+    ]
 
 
 def _lock(pass_id: int) -> ReviewPass:

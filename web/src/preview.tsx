@@ -149,7 +149,7 @@ export function SitePreview({ bp, compact = false, onExpand }: { bp: Blueprint; 
 
   if (compact) {
     return (
-      <button type="button" onClick={onExpand} className="group block w-full overflow-hidden rounded-2xl text-left ring-1 ring-stone-200 hover:ring-orange-400" aria-label="Open the starter site preview">
+      <button type="button" onClick={onExpand} className="group block w-full overflow-hidden rounded-2xl text-left ring-1 ring-stone-200 hover:ring-accent-400" aria-label="Open the starter site preview">
         <div className="flex items-center gap-2 border-b border-stone-100 bg-surface px-3 py-2 text-xs font-semibold text-stone-500">
           <Eye className="size-3.5" /> Your site at /app/
           <Maximize2 className="ml-auto size-3.5 opacity-0 transition group-hover:opacity-100" />

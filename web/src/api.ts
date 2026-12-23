@@ -83,7 +83,7 @@ export const getDraft = () => request<{ draft: ServerDraft | null }>('/api/draft
 /** Saves on top of the server copy dated `base` (null: there is none). A 409
  *  ApiError carries the newer server copy in `body.draft`, to merge with. */
 export const putDraft = (blueprint: Blueprint, base: string | null, keepalive = false) =>
-  request<{ draft: ServerDraft }>('/api/draft', { method: 'PUT', json: { blueprint, base }, keepalive }).then((d) => d.draft)
+  request<{ draft: { updated_at: string } }>('/api/draft', { method: 'PUT', json: { blueprint, base }, keepalive }).then((d) => d.draft)
 export const deleteDraft = () => request('/api/draft', { method: 'DELETE' })
 export const listGenerations = () => request<{ generations: Generation[] }>('/api/generations')
 export const getGeneration = (id: number) => request<Generation & { blueprint: Blueprint }>(`/api/generations/${id}`)

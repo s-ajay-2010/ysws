@@ -1,6 +1,7 @@
 /* Starter participant site from the YSWS Builder. Change anything you like. */
 /* Colours: Hack Club's brand palette (hackclub.com/brand). --accent is the
-   program's own colour (Hack Club Red #ec3750 unless the builder set another). */
+   program's own colour (Hack Club Red #ec3750 unless the builder set another);
+   the named brand colours are here to build with. */
 :root{--accent:#ec3750;--red:#ec3750;--orange:#ff8c37;--yellow:#f1c40f;--green:#33d6a6;--cyan:#5bc0de;--blue:#338eda;--purple:#a633d6;
 --bg:#f9fafc;--surface:#fff;--text:#1f2d3d;--muted:#5d6b7f;--line:#e0e6ed;--soft:#eef1f5;--ok:#16a37e;--bad:#d42a43;--radius:18px}
 /* Dark: a soft charcoal near Hack Club's own dark (#17171d), not black. */

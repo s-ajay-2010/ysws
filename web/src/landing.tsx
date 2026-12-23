@@ -1,7 +1,8 @@
 import { CalendarClock, Gavel, Layers, Rocket, ShieldAlert, ShoppingBag, Wallet } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { devLogin, type Config } from './api'
 import { ThemeSwitch } from './account'
+import { riseOrder } from './ui'
 
 const FEATURES = [
   { icon: Wallet, title: 'Payouts & multipliers', text: 'Currency per approved hour, quality scores, first-ship and streak bonuses that stack.' },
@@ -30,11 +31,11 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
   return (
     <div className="relative min-h-screen overflow-hidden">
       {/* The glow from the link-preview image */}
-      <div aria-hidden className="pointer-events-none absolute -top-48 -right-40 size-[38rem] rounded-full bg-orange-600/15 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -top-48 -right-40 size-[38rem] rounded-full bg-accent-600/15 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute top-[28rem] -right-24 size-[26rem] rounded-full bg-amber-500/10 blur-3xl" />
 
       <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
+        <span className="grid size-8 place-items-center rounded-xl bg-accent-600 text-sm font-bold text-white">Y</span>
         <span className="text-lg font-bold tracking-tight">YSWS Builder</span>
         <div className="ml-auto flex items-center gap-2">
           <ThemeSwitch />
@@ -54,19 +55,19 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
       <main className="relative z-10">
         <section className="mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6 sm:pt-24">
           {failed && <p className="mb-6 inline-block rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">That sign-in didn’t work. Try again.</p>}
-          <p className="rise text-sm font-semibold tracking-wider text-orange-600 uppercase" style={order(0)}>A Hack Club You Ship, We Ship tool</p>
-          <h1 style={order(1)} className="rise mt-4 text-5xl leading-[1.05] font-extrabold tracking-tight sm:text-7xl">
+          <p className="rise text-sm font-semibold tracking-wider text-accent-600 uppercase" style={riseOrder(0)}>A Hack Club You Ship, We Ship tool</p>
+          <h1 style={riseOrder(1)} className="rise mt-4 text-5xl leading-[1.05] font-extrabold tracking-tight sm:text-7xl">
             Your YSWS backend,
             <br />
-            <span className="bg-gradient-to-r from-orange-600 to-amber-500 bg-clip-text text-transparent">made to order.</span>
+            <span className="bg-gradient-to-r from-accent-600 to-amber-500 bg-clip-text text-transparent">made to order.</span>
           </h1>
-          <p style={order(2)} className="rise mt-6 max-w-2xl text-lg text-stone-500 sm:text-xl">
+          <p style={riseOrder(2)} className="rise mt-6 max-w-2xl text-lg text-stone-500 sm:text-xl">
             Payouts, multipliers, events, a two-reviewer pipeline, fraud checks and a shop. Pick your rules, get a
             ready-to-deploy repo on GitHub, and spend your time on the frontend instead.
           </p>
-          <div style={order(3)} className="rise mt-8 flex flex-wrap items-center gap-3">
+          <div style={riseOrder(3)} className="rise mt-8 flex flex-wrap items-center gap-3">
             {signIn ? (
-              <a href={signIn} className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-6 py-3 font-semibold text-white shadow-sm shadow-orange-600/20 hover:bg-orange-700">
+              <a href={signIn} className="inline-flex items-center gap-2 rounded-full bg-accent-600 px-6 py-3 font-semibold text-white shadow-sm shadow-accent-600/20 hover:bg-accent-700">
                 <Rocket className="size-4" /> Start building
               </a>
             ) : (
@@ -79,8 +80,8 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, text }, i) => (
-              <div key={title} style={order(4 + i)} className="rise rounded-3xl bg-surface p-6 surface-raised">
-                <div className="grid size-10 place-items-center rounded-xl bg-orange-50 text-orange-600">
+              <div key={title} style={riseOrder(4 + i)} className="rise rounded-3xl bg-surface p-6 surface-raised">
+                <div className="grid size-10 place-items-center rounded-xl bg-accent-50 text-accent-600">
                   <Icon className="size-5" />
                 </div>
                 <p className="mt-4 font-semibold">{title}</p>
@@ -114,9 +115,4 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
       </footer>
     </div>
   )
-}
-
-/** Stagger order for the arrival animation (.rise reads --i). */
-function order(i: number) {
-  return { '--i': i } as CSSProperties
 }

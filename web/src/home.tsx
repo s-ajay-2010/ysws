@@ -1,7 +1,8 @@
-import { ArrowRight, FileArchive, Loader2, Pencil, Plus } from 'lucide-react'
+import { ArrowRight, Loader2, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { listGenerations, type Account, type Generation } from './api'
-import { GithubMark } from './ui'
+import { GenerationIcon, generationLabel } from './account'
+import { riseOrder } from './ui'
 
 /**
  * What a signed-in organizer sees first: one thing to do (make a backend),
@@ -32,19 +33,19 @@ export function Home({
 
   return (
     <div className="swap-in mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-3xl flex-col justify-center px-6 py-12">
-      <h1 className="rise text-4xl font-semibold tracking-tight sm:text-5xl" style={{ '--i': 0 } as React.CSSProperties}>
+      <h1 className="rise text-4xl font-semibold tracking-tight sm:text-5xl" style={riseOrder(0)}>
         {first ? `Hi ${first}.` : 'Hi.'} What are we shipping?
       </h1>
-      <p className="rise mt-3 text-lg text-stone-500" style={{ '--i': 1 } as React.CSSProperties}>
+      <p className="rise mt-3 text-lg text-stone-500" style={riseOrder(1)}>
         Pick your rules and get a YSWS backend, ready to deploy.
       </p>
 
-      <div className="rise mt-10 grid gap-3 sm:grid-cols-2" style={{ '--i': 2 } as React.CSSProperties}>
+      <div className="rise mt-10 grid gap-3 sm:grid-cols-2" style={riseOrder(2)}>
         <button
           type="button"
           onClick={onNew}
           data-home="new"
-          className="group flex items-center gap-4 rounded-3xl bg-orange-600 p-5 text-left text-white"
+          className="group flex items-center gap-4 rounded-3xl bg-accent-600 p-5 text-left text-white"
         >
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15">
             <Plus className="size-6" />
@@ -65,7 +66,7 @@ export function Home({
               <Pencil className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-lg font-semibold">{draftName || 'Your draft'}</span>
+              <span className="block truncate text-lg font-semibold">{draftName}</span>
               <span className="block text-sm text-stone-500">Continue where you left off</span>
             </span>
             <ArrowRight className="size-5 text-stone-400 transition group-hover:translate-x-1" />
@@ -73,7 +74,7 @@ export function Home({
         )}
       </div>
 
-      <div className="rise mt-12" style={{ '--i': 3 } as React.CSSProperties}>
+      <div className="rise mt-12" style={riseOrder(3)}>
         <div className="flex items-baseline justify-between">
           <h2 className="text-sm font-medium text-stone-500">Your backends</h2>
           {items && items.length > 4 && (
@@ -95,14 +96,12 @@ export function Home({
                   onClick={() => onOpen(g.id)}
                   className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-stone-900/5"
                 >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-stone-100 text-stone-500">
-                    {g.kind === 'github' ? <GithubMark className="size-4" /> : <FileArchive className="size-4" />}
-                  </span>
+                  <GenerationIcon g={g} size="sm" />
                   <span className="min-w-0 flex-1 truncate font-medium">{g.program_name}</span>
                   <span className="hidden truncate font-mono text-xs text-stone-400 sm:block">
-                    {g.kind === 'github' ? g.repo_full_name : `${g.slug}-backend.zip`}
+                    {generationLabel(g)}
                   </span>
-                  <span className="tabular shrink-0 text-xs text-stone-400">
+                  <span className="tabular-nums shrink-0 text-xs text-stone-400">
                     {new Date(g.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   </span>
                 </button>

@@ -1,6 +1,6 @@
 /* Reviewer panel. Colours: Hack Club's brand palette (hackclub.com/brand);
    dark follows the reviewer's system setting. */
-:root{--red:#ec3750;--orange:#ff8c37;--green:#33d6a6;--blue:#338eda;--purple:#a633d6;
+:root{--red:#ec3750;--orange:#ff8c37;--green:#33d6a6;
 --bg:#f9fafc;--surface:#fff;--sunken:#f2f5f8;--text:#1f2d3d;--muted:#5d6b7f;--faint:#8492a6;--line:#e0e6ed;--line-strong:#c9d2dd;
 --chip:#eef1f5;--chip-ink:#3c4858;--flag-bg:#fdebee;--flag-line:#f7c4cc;--flag-ink:#b3203a;--mine-bg:#fff1e6;--mine-ink:#a4501a;
 --events-bg:#e6f9f3;--events-ink:#11694f;--focus:rgba(236,55,80,.35);color-scheme:light}

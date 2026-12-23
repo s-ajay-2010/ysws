@@ -62,7 +62,10 @@ class AnalysisUse(models.Model):
     """One review-platform doc analysis, for the per-account hourly limit."""
 
     account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="analyses")
-    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["account", "created_at"], name="analysis_account_time")]
 
 
 class Draft(models.Model):

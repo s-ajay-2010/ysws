@@ -19,7 +19,12 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from apps.accounts.models import User
-from apps.accounts.roles import TooFewReviewers, ensure_reviewers_left
+from apps.accounts.roles import (
+    REVIEW_FIELDS,
+    TooFewReviewers,
+    ensure_reviewers_left,
+    review_state,
+)
 from apps.audit.models import AuditEvent
 from apps.audit.services import (
     ACCOUNT_BANNED,
@@ -37,11 +42,9 @@ class UserAdminForm(forms.ModelForm):
         data = super().clean()
         if self.instance.pk:
             current = User.objects.get(pk=self.instance.pk)
-            after = {
-                k: data[k]
-                for k in ("is_reviewer", "role", "is_superuser", "is_active")
-                if k in data
-            }
+            after = {k: data[k] for k in REVIEW_FIELDS if k in data}
+            # Early, friendly check for the form; save_model checks again under
+            # a real lock (this atomic only lets select_for_update run).
             try:
                 with transaction.atomic():
                     ensure_reviewers_left(current, **after)
@@ -203,13 +206,7 @@ class UserAdmin(BaseUserAdmin):
         with transaction.atomic():
             if previous is not None:
                 locked = User.objects.select_for_update().get(pk=obj.pk)
-                ensure_reviewers_left(
-                    locked,
-                    is_reviewer=obj.is_reviewer,
-                    role=obj.role,
-                    is_superuser=obj.is_superuser,
-                    is_active=obj.is_active,
-                )
+                ensure_reviewers_left(locked, **review_state(obj))
             super().save_model(request, obj, form, change)
             if previous is None:
                 return

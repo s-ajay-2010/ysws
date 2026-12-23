@@ -13,15 +13,15 @@ reached the check fails closed: :class:`NdaUnavailable`.
 from __future__ import annotations
 
 import logging
-import re
 from urllib.parse import quote
 
 import httpx
 from django.conf import settings
 from django.core.cache import cache
 
+from config.spec import SLACK_ID_RE
+
 logger = logging.getLogger(__name__)
-_SLACK_ID = re.compile(r"^[UW][A-Z0-9]{2,30}$")
 
 
 class NdaUnavailable(Exception):
@@ -69,7 +69,7 @@ def _lookup(info: str) -> str:
 
 def has_signed(user) -> bool:
     identifiers = []
-    if user.slack_id and _SLACK_ID.match(user.slack_id):
+    if user.slack_id and SLACK_ID_RE.match(user.slack_id):
         identifiers.append(user.slack_id)
     if user.email:
         identifiers.append(user.email)

@@ -11,7 +11,7 @@ function EndpointLine({ e }: { e: Endpoint | null }) {
   if (!e) return <span className="text-stone-400">not found in the docs</span>
   return (
     <span>
-      <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-orange-700">{e.method}</code>{' '}
+      <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-accent-700">{e.method}</code>{' '}
       <code className="font-mono text-xs break-all">{e.url}</code>
       {e.purpose && <span className="text-stone-500"> · {e.purpose}</span>}
     </span>
