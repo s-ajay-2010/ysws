@@ -28,7 +28,13 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import UserRole
-from apps.accounts.roles import ban_user, set_reviewer, set_role, unban_user
+from apps.accounts.roles import (
+    ban_user,
+    ensure_reviewers_left,
+    set_reviewer,
+    set_role,
+    unban_user,
+)
 from apps.accounts.sessions import revoke_user_sessions
 from apps.audit.models import AuditEvent
 from apps.audit.services import (
@@ -260,6 +266,8 @@ def _save_user(request: HttpRequest) -> None:
         with transaction.atomic():
             locked = User.objects.select_for_update().get(pk=target.pk)
             changed = [f for f in form.changed_data if f in UserPanelForm.Meta.fields]
+            if "is_active" in changed and not data["is_active"]:
+                ensure_reviewers_left(locked, is_active=False)
             if changed:
                 # Only the edited columns: role and ban state are written below,
                 # from the locked row, not from the copy read before the lock.

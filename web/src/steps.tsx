@@ -697,7 +697,8 @@ function ReviewTeam({ bp, update }: Props) {
           <h3 className="font-semibold">Review team</h3>
           <p className="text-sm text-stone-500">
             Slack IDs (best: they stay out of your repository) or Hack Club emails. They become reviewers the first time
-            they sign in. Each review stage needs a different person, and nobody reviews their own project.
+            they sign in. Each review stage needs a different person, nobody reviews their own project, and the backend
+            won’t let admins remove reviewers below this number.
           </p>
         </div>
         <span className={`shrink-0 text-sm tabular ${short ? 'font-semibold text-amber-700' : 'text-stone-500'}`}>

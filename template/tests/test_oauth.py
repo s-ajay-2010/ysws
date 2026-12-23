@@ -383,7 +383,10 @@ def test_listed_reviewers_are_flagged_once(client, oidc, settings, make_user):
     assert _finish(client, oidc).status_code == 302
     user = User.objects.get(hca_id="hca_kid_1")
     assert user.is_reviewer
-    # An admin's later choice stands: the list isn't applied again.
+    # An admin's later choice stands: the list isn't applied again. (Two
+    # others review, so the pipeline stays staffed.)
+    make_user(is_reviewer=True)
+    make_user(is_reviewer=True)
     set_reviewer(actor=make_user(role="admin"), target=user, is_reviewer=False)
     client.logout()
     assert _finish(client, oidc).status_code == 302

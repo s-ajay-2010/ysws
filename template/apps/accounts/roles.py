@@ -27,6 +27,60 @@ class CannotChangeOwnRole(PermissionDenied):
     """An admin cannot change their own role (lockout protection)."""
 
 
+class TooFewReviewers(PermissionDenied):
+    """The change would leave fewer reviewers than the pipeline's review stages."""
+
+
+def reviewers_needed() -> int:
+    """One person per review stage (each review stage needs a different reviewer)."""
+    from django.conf import settings
+
+    reviews = settings.YSWS.reviews
+    return len(reviews.keys_of_kind("review")) if reviews.mode == "own" else 0
+
+
+def _reviews(*, is_reviewer, role, is_superuser, is_active) -> bool:
+    return bool(is_active) and (bool(is_reviewer) or bool(is_superuser) or role == UserRole.ADMIN)
+
+
+def ensure_reviewers_left(target: User, **after: Any) -> None:
+    """Refuse a change to ``target`` that takes away their reviewing when the
+    others alone couldn't staff every review stage.
+
+    ``after`` holds the new values of ``is_reviewer``, ``role``, ``is_superuser``
+    or ``is_active``. Bans aren't checked: a ban always goes through, so an admin
+    can stop someone at once. Call inside the transaction that makes the change;
+    the other reviewers' rows are locked so two removals can't race past it.
+    """
+    needed = reviewers_needed()
+    if not needed or target.is_banned:
+        return
+    now = {
+        "is_reviewer": target.is_reviewer,
+        "role": target.role,
+        "is_superuser": target.is_superuser,
+        "is_active": target.is_active,
+    }
+    if not _reviews(**now) or _reviews(**{**now, **after}):
+        return
+    from django.db.models import Q
+
+    others = list(
+        User.objects.select_for_update()
+        .filter(Q(is_reviewer=True) | Q(role=UserRole.ADMIN) | Q(is_superuser=True))
+        .filter(is_active=True, is_banned=False)
+        .exclude(pk=target.pk)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    if len(others) < needed:
+        raise TooFewReviewers(
+            f"The review pipeline has {needed} review stages, each needing a different "
+            f"reviewer, and only {len(others)} other reviewer"
+            f"{'' if len(others) == 1 else 's'} would be left. Add a reviewer first."
+        )
+
+
 def _require_tier(actor: User | None, target: User) -> None:
     """Only a superuser may change a superuser's account state.
 
@@ -60,6 +114,7 @@ def set_role(
         if previous == new_role:
             return locked
 
+        ensure_reviewers_left(locked, role=new_role)
         locked.role = new_role
         # The admin role carries Django admin access; users do not.
         locked.is_staff = new_role == UserRole.ADMIN or locked.is_superuser
@@ -94,6 +149,7 @@ def set_reviewer(
         locked = User.objects.select_for_update().get(pk=target.pk)
         if locked.is_reviewer == is_reviewer:
             return locked
+        ensure_reviewers_left(locked, is_reviewer=is_reviewer)
         locked.is_reviewer = is_reviewer
         locked.save(update_fields=["is_reviewer"])
         record_audit(

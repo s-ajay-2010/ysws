@@ -31,7 +31,13 @@ from rest_framework.views import APIView
 from apps.accounts import oauth
 from apps.accounts.models import User, UserRole
 from apps.accounts.permissions import IsActiveUser, IsAdminRole, IsReviewer, IsSelfOrAdmin
-from apps.accounts.roles import CannotChangeOwnRole, ban_user, set_role, unban_user
+from apps.accounts.roles import (
+    CannotChangeOwnRole,
+    TooFewReviewers,
+    ban_user,
+    set_role,
+    unban_user,
+)
 from apps.accounts.serializers import BanSerializer, RoleChangeSerializer, UserSerializer
 from apps.accounts.services import grant_listed_reviewer, sync_user_from_claims
 from apps.audit.services import (
@@ -356,6 +362,11 @@ class RoleChangeView(APIView):
         except CannotChangeOwnRole as exc:
             return Response(
                 {"detail": str(exc), "code": "cannot_change_own_role"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except TooFewReviewers as exc:
+            return Response(
+                {"detail": str(exc), "code": "too_few_reviewers"},
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(UserSerializer(updated).data)

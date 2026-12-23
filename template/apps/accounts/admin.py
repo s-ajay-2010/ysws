@@ -19,6 +19,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from apps.accounts.models import User
+from apps.accounts.roles import TooFewReviewers, ensure_reviewers_left
 from apps.audit.models import AuditEvent
 from apps.audit.services import (
     ACCOUNT_BANNED,
@@ -32,6 +33,22 @@ _ACCESS_FIELDS = ("is_staff", "is_superuser", "groups", "user_permissions")
 
 
 class UserAdminForm(forms.ModelForm):
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk:
+            current = User.objects.get(pk=self.instance.pk)
+            after = {
+                k: data[k]
+                for k in ("is_reviewer", "role", "is_superuser", "is_active")
+                if k in data
+            }
+            try:
+                with transaction.atomic():
+                    ensure_reviewers_left(current, **after)
+            except TooFewReviewers as exc:
+                raise forms.ValidationError(str(exc)) from None
+        return data
+
     class Meta:
         model = User
         fields = (
@@ -184,6 +201,15 @@ class UserAdmin(BaseUserAdmin):
             obj.set_unusable_password()
 
         with transaction.atomic():
+            if previous is not None:
+                locked = User.objects.select_for_update().get(pk=obj.pk)
+                ensure_reviewers_left(
+                    locked,
+                    is_reviewer=obj.is_reviewer,
+                    role=obj.role,
+                    is_superuser=obj.is_superuser,
+                    is_active=obj.is_active,
+                )
             super().save_model(request, obj, form, change)
             if previous is None:
                 return

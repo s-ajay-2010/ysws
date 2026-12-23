@@ -128,7 +128,9 @@ def readme(blueprint: dict, ysws: dict) -> str:
             "  work in the built-in panel at `/review` or through `/api/v1/review/`.",
             f"- **Review team:** {len(rv.get('reviewers') or [])} listed in `ysws.json`"
             " (`reviews.reviewers`); each becomes a reviewer the first time they sign in."
-            " Nobody reviews their own project, or a repository they shipped themselves.",
+            " Nobody reviews their own project, or a repository they shipped themselves,"
+            " and reviewers can't be removed below the number of review stages"
+            " (a ban still goes through).",
             "- **Reviewer NDA:** reviewers must have signed the current Hack Club NDA"
             " (checked through `NDA_API_BASE`)."
             if rv.get("require_nda")
