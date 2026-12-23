@@ -325,7 +325,6 @@ def download_view(request):
     return response
 
 
-
 # -- the draft --------------------------------------------------------------------------
 
 
@@ -357,6 +356,7 @@ def draft_view(request):
         defaults={"blueprint": data["blueprint"], "updated_at": timezone.now()},
     )
     return JsonResponse(_draft_json(draft))
+
 
 # -- GitHub ----------------------------------------------------------------------------
 
