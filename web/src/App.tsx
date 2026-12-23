@@ -1,7 +1,9 @@
-import { AlertCircle, ArrowLeft, ArrowRight, Check, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountMenu, HistoryPage, NdaScreen } from './account'
+import { Home } from './home'
 import { Landing } from './landing'
+import { Tour, hasToured, type TourStop } from './tour'
 import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
 import { clearDraft, loadDraft, saveDraft, slugify, stageLabel, type Blueprint } from './blueprint'
@@ -60,7 +62,7 @@ function Preview({ bp, validation, pending, onOpenSite, onGo }: { bp: Blueprint;
   )
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl bg-surface p-5 surface-raised">
+      <div className="rounded-3xl bg-surface p-5 surface-raised" data-tour="summary">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Your backend</p>
           {pending ? (
@@ -104,27 +106,45 @@ function Preview({ bp, validation, pending, onOpenSite, onGo }: { bp: Blueprint;
           </ul>
         )}
       </div>
-      {bp.frontend.enabled && <SitePreview bp={bp} compact onExpand={onOpenSite} />}
-      {validation && (
-        <Card className="p-4">
-          <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Endpoints ({validation.endpoints.length})</p>
-          <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-            {validation.endpoints.map((e) => (
-              <li key={e.method + e.path} className="flex gap-2 text-xs">
-                <span className="w-16 shrink-0 font-mono font-semibold text-orange-700">{e.method}</span>
-                <span className="truncate font-mono" title={e.what}>{e.path}</span>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="mt-3 flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900" onClick={() => setShowJson((v) => !v)}>
-            <FileJson className="size-3.5" /> {showJson ? 'Hide' : 'Show'} ysws.json
-          </button>
-          {showJson && <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-stone-900 p-3 text-[11px] leading-relaxed text-stone-100">{JSON.stringify(validation.ysws, null, 2)}</pre>}
-        </Card>
-      )}
+      <details data-tour="details" className="group rounded-3xl bg-surface surface-raised [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-sm font-medium text-stone-600 hover:text-stone-900">
+          Site preview & API
+          <ChevronDown className="size-4 text-stone-400 transition group-open:rotate-180" />
+        </summary>
+        <div className="pop-in space-y-4 px-5 pb-5">
+          {bp.frontend.enabled && <SitePreview bp={bp} compact onExpand={onOpenSite} />}
+          {validation && (
+            <div>
+              <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Endpoints ({validation.endpoints.length})</p>
+              <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+                {validation.endpoints.map((e) => (
+                  <li key={e.method + e.path} className="flex gap-2 text-xs">
+                    <span className="w-16 shrink-0 font-mono font-semibold text-orange-700">{e.method}</span>
+                    <span className="truncate font-mono" title={e.what}>{e.path}</span>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="mt-3 flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900" onClick={() => setShowJson((v) => !v)}>
+                <FileJson className="size-3.5" /> {showJson ? 'Hide' : 'Show'} ysws.json
+              </button>
+              {showJson && <pre className="mt-2 max-h-80 overflow-auto rounded-xl bg-stone-100 p-3 text-[11px] leading-relaxed">{JSON.stringify(validation.ysws, null, 2)}</pre>}
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   )
 }
+
+const TOUR: TourStop[] = [
+  { target: 'steps', title: 'Your steps', text: 'Each step sets up one part of your backend: payouts, reviews, the ship form and more. Go in order, or jump to any of them.' },
+  { target: 'form', title: 'Fill in the details', text: 'Each field says what it does. Your choices save as you go, so you can leave and come back.' },
+  { target: 'next', title: 'Next', text: 'Moves on to the next step. Back takes you to the one before.' },
+  { target: 'summary', title: 'Your backend, live', text: 'Updates with every choice. Anything that needs fixing shows here: click it to jump to the field.' },
+  { target: 'details', title: 'Site preview & API', text: 'Open this to see the starter site participants will use, every endpoint, and the ysws.json your choices make.' },
+  { target: 'create', title: 'Create', text: 'Once the summary says Ready, this step creates a GitHub repository with your backend, or a zip to download.' },
+  { target: 'account', title: 'You', text: 'Your backends, starting over, light or dark, and this tour again if you want it.' },
+]
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -260,7 +280,8 @@ export default function App() {
   const [failed, setFailed] = useState(false)
   const [bp, setBp] = useState<Blueprint | null>(null)
   const [step, setStep] = useState(0)
-  const [view, setView] = useState<'build' | 'history'>('build')
+  const [view, setView] = useState<'home' | 'build' | 'history'>('home')
+  const [touring, setTouring] = useState(false)
   const top = useRef<HTMLDivElement>(null)
 
   const reload = useCallback(() => {
@@ -270,7 +291,10 @@ export default function App() {
         setBp((prev) => prev ?? loadDraft(c.defaults))
         const params = new URLSearchParams(window.location.search)
         // Back from GitHub: open the last step.
-        if (params.get('github')) setStep(CREATE)
+        if (params.get('github')) {
+          setStep(CREATE)
+          setView('build')
+        }
         if (params.get('github') || params.get('signin')) window.history.replaceState(null, '', window.location.pathname)
       })
       .catch(() => setFailed(true))
@@ -298,6 +322,18 @@ export default function App() {
     if (bp) saveDraft(bp)
   }, [bp])
 
+  const startBuilding = (fresh: boolean) => {
+    if (fresh && config) {
+      clearDraft()
+      setBp(structuredClone(config.defaults))
+    }
+    setView('build')
+    setStep(0)
+    window.scrollTo({ top: 0 })
+    // First time in the builder: walk through it once.
+    if (!hasToured()) setTimeout(() => setTouring(true), 350)
+  }
+
   const update: Update = useCallback((fn) => {
     setBp((prev) => {
       if (!prev) return prev
@@ -323,26 +359,24 @@ export default function App() {
   return (
     <div className="min-h-screen" ref={top}>
       <header className="sticky top-0 z-30 border-b border-stone-200/60 bg-stone-50/75 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
-          <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
-          <span className="text-lg font-semibold tracking-tight whitespace-nowrap">YSWS Builder</span>
-          <nav className="relative ml-auto grid grid-cols-2 rounded-full bg-stone-100 p-1" aria-label="Views">
-            {/* A segmented control: the thumb glides to the selected view. */}
-            <span aria-hidden className="indicator absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface surface-raised" style={{ translate: view === 'build' ? '0 0' : '100% 0' }} />
-            {(['build', 'history'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={`relative rounded-full px-4 py-1 text-sm font-medium whitespace-nowrap ${view === v ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'}`}
-              >
-                {v === 'build' ? 'Build' : 'My backends'}
-              </button>
-            ))}
-          </nav>
+        <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+          <button type="button" onClick={() => setView('home')} className="flex items-center gap-3 rounded-xl" aria-label="Home">
+            <span className="grid size-8 place-items-center rounded-xl bg-orange-600 text-sm font-bold text-white">Y</span>
+            <span className="text-lg font-semibold tracking-tight whitespace-nowrap">YSWS Builder</span>
+          </button>
+          {view === 'build' && (
+            <span className="hidden min-w-0 truncate text-sm text-stone-400 sm:block">
+              / {bp.program.name || 'New backend'}
+            </span>
+          )}
+          <div className="ml-auto" />
+          <div data-tour="account" className="rounded-full">
           <AccountMenu
             account={config.account}
+            onTour={() => {
+              if (view !== 'build') setView('build')
+              setTimeout(() => setTouring(true), 350)
+            }}
             onSignedOut={reload}
             onHistory={() => setView('history')}
             onStartOver={() => {
@@ -354,22 +388,33 @@ export default function App() {
               }
             }}
           />
+          </div>
         </div>
       </header>
 
-      {view === 'history' ? (
+      {view === 'home' ? (
+        <Home
+          account={config.account}
+          draftName={bp.program.name.trim() ? bp.program.name : null}
+          onNew={() => startBuilding(true)}
+          onContinue={() => startBuilding(false)}
+          onOpen={openGeneration}
+          onAll={() => setView('history')}
+        />
+      ) : view === 'history' ? (
         <div className="swap-in mx-auto max-w-4xl px-4 py-8 sm:px-6">
           <HistoryPage onOpen={openGeneration} />
         </div>
       ) : (
-      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[12rem_minmax(0,1fr)_20rem]">
-        <nav className="relative space-y-1 lg:sticky lg:top-8 lg:self-start" aria-label="Steps">
+      <div className="swap-in grid grid-cols-[minmax(0,1fr)] gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)_22rem] xl:gap-10 xl:px-10 2xl:grid-cols-[15rem_minmax(0,1fr)_26rem]">
+        <nav data-tour="steps" className="relative space-y-1 lg:sticky lg:top-24 lg:self-start" aria-label="Steps">
           {/* The selected step's highlight glides between rows (each row is 40px, 4px apart). */}
           <span aria-hidden className="indicator pointer-events-none absolute inset-x-0 top-0 h-10 rounded-xl bg-surface surface-raised" style={{ translate: `0 ${step * 44}px` }} />
           {[...STEPS.map((s) => ({ label: s.label, Icon: s.icon })), { label: 'Create', Icon: Github }].map(({ label, Icon }, i) => (
             <button
               key={label}
               type="button"
+              data-tour={i === CREATE ? 'create' : undefined}
               onClick={() => go(i)}
               aria-current={i === step ? 'step' : undefined}
               className={`relative flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium transition ${i === step ? 'text-stone-900' : 'text-stone-500 hover:bg-surface/60'}`}
@@ -383,7 +428,7 @@ export default function App() {
         </nav>
 
         <main className="min-w-0">
-          <div key={step} className="swap-in">
+          <div key={step} className="swap-in" data-tour="form">
             {Current ? <Current bp={bp} update={update} /> : <CreateStep bp={bp} config={config} validation={result} />}
           </div>
           <div className="mt-8 flex justify-between">
@@ -391,18 +436,19 @@ export default function App() {
               <ArrowLeft className="size-4" /> Back
             </Button>
             {step < CREATE && (
-              <Button onClick={() => go(step + 1)}>
+              <Button data-tour="next" onClick={() => go(step + 1)}>
                 {step === CREATE - 1 ? 'Review & create' : 'Next'} <ArrowRight className="size-4" />
               </Button>
             )}
           </div>
         </main>
 
-        <aside className="lg:sticky lg:top-8 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <Preview bp={bp} validation={result} pending={pending} onOpenSite={() => go(STEPS.findIndex((st) => st.key === 'site'))} onGo={go} />
         </aside>
       </div>
       )}
+      <Tour stops={TOUR} open={touring && view === 'build'} onClose={() => setTouring(false)} />
     </div>
   )
 }

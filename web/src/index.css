@@ -271,6 +271,57 @@ a.rounded-full:active {
   transition: translate var(--spring-glide-duration) var(--spring-glide);
 }
 
+/* The tour: the spotlight glides from part to part, the card pops in beside
+   it, and its arrow nudges toward what it explains. */
+.tour-spot {
+  transition-property: top, left, width, height;
+  transition-duration: var(--spring-glide-duration);
+  transition-timing-function: var(--spring-glide);
+}
+.tour-card {
+  animation:
+    pop-in var(--spring-pop-duration) var(--spring-pop) both,
+    fade var(--fade-in) var(--curve-out) both;
+}
+@keyframes nudge-x {
+  50% {
+    translate: -3px 0;
+  }
+}
+@keyframes nudge-x-back {
+  50% {
+    translate: 3px 0;
+  }
+}
+@keyframes nudge-y {
+  50% {
+    translate: 0 -3px;
+  }
+}
+@keyframes nudge-y-back {
+  50% {
+    translate: 0 3px;
+  }
+}
+.tour-arrow {
+  box-shadow: -1px 1px 0 var(--hairline);
+}
+.tour-arrow-right {
+  animation: nudge-x 1.4s var(--curve-out) infinite;
+}
+.tour-arrow-left {
+  animation: nudge-x-back 1.4s var(--curve-out) infinite;
+  box-shadow: 1px -1px 0 var(--hairline);
+}
+.tour-arrow-bottom {
+  animation: nudge-y 1.4s var(--curve-out) infinite;
+  box-shadow: -1px -1px 0 var(--hairline);
+}
+.tour-arrow-top {
+  animation: nudge-y-back 1.4s var(--curve-out) infinite;
+  box-shadow: 1px 1px 0 var(--hairline);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

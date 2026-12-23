@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, FileArchive, FileSignature, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, RotateCcw, Sun, Trash2 } from 'lucide-react'
+import { ChevronDown, ExternalLink, FileArchive, FileSignature, Compass, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, RotateCcw, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTheme } from './theme'
 import { deleteGeneration, listGenerations, logout, type Account, type Config, type Generation } from './api'
@@ -89,7 +89,7 @@ export function ThemeSwitch() {
 }
 
 /** The signed-in account: picture button with a dropdown. */
-export function AccountMenu({ account, onSignedOut, onHistory, onStartOver }: { account: Account; onSignedOut: () => void; onHistory: () => void; onStartOver?: () => void }) {
+export function AccountMenu({ account, onSignedOut, onHistory, onStartOver, onTour }: { account: Account; onSignedOut: () => void; onHistory: () => void; onStartOver?: () => void; onTour?: () => void }) {
   const [open, setOpenRaw] = useState(false)
   const [closing, setClosing] = useState(false)
   // Every entrance has an exit: closing plays the settle animation, then unmounts.
@@ -147,6 +147,19 @@ export function AccountMenu({ account, onSignedOut, onHistory, onStartOver }: { 
           >
             <FolderGit2 className="size-4" /> My backends
           </button>
+          {onTour && (
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onTour()
+              }}
+              className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-900/5"
+            >
+              <Compass className="size-4" /> Take the tour
+            </button>
+          )}
           {onStartOver && (
             <button
               role="menuitem"
