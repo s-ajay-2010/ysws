@@ -8,7 +8,7 @@ import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
 import { clearDraft, loadDraft, saveDraft, slugify, stageLabel, type Blueprint } from './blueprint'
 import { STEPS, type Update } from './steps'
-import { Button, Card, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
+import { Button, Card, ConfirmDialog, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
 
 const CREATE = STEPS.length
 
@@ -282,6 +282,8 @@ export default function App() {
   const [step, setStep] = useState(0)
   const [view, setView] = useState<'home' | 'build' | 'history'>('home')
   const [touring, setTouring] = useState(false)
+  // Set when an action would replace a named draft: 'new' (New backend) or 'reset' (Start over).
+  const [confirming, setConfirming] = useState<null | 'new' | 'reset'>(null)
   const top = useRef<HTMLDivElement>(null)
 
   const reload = useCallback(() => {
@@ -379,14 +381,7 @@ export default function App() {
             }}
             onSignedOut={reload}
             onHistory={() => setView('history')}
-            onStartOver={() => {
-              if (window.confirm('Start over? Your choices here will be cleared.')) {
-                clearDraft()
-                setBp(structuredClone(config.defaults))
-                setView('build')
-                go(0)
-              }
-            }}
+            onStartOver={() => setConfirming('reset')}
           />
           </div>
         </div>
@@ -396,7 +391,7 @@ export default function App() {
         <Home
           account={config.account}
           draftName={bp.program.name.trim() ? bp.program.name : null}
-          onNew={() => startBuilding(true)}
+          onNew={() => (bp.program.name.trim() ? setConfirming('new') : startBuilding(true))}
           onContinue={() => startBuilding(false)}
           onOpen={openGeneration}
           onAll={() => setView('history')}
@@ -448,6 +443,25 @@ export default function App() {
         </aside>
       </div>
       )}
+      <ConfirmDialog
+        open={confirming !== null}
+        title={confirming === 'new' ? 'Start a new backend?' : 'Start over?'}
+        confirmLabel={confirming === 'new' ? 'Start new' : 'Start over'}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          setConfirming(null)
+          startBuilding(true)
+        }}
+      >
+        {bp.program.name.trim() ? (
+          <>
+            Your draft <b className="font-medium text-stone-900">{bp.program.name}</b> will be cleared. It’s only saved in this browser, so it can’t be
+            brought back. Backends you already created stay in your list.
+          </>
+        ) : (
+          'Your choices here will be cleared.'
+        )}
+      </ConfirmDialog>
       <Tour stops={TOUR} open={touring && view === 'build'} onClose={() => setTouring(false)} />
     </div>
   )

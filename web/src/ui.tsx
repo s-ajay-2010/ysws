@@ -1,5 +1,6 @@
 import { Loader2, X } from 'lucide-react'
-import { useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 export const inputClass =
   'w-full rounded-xl border-0 bg-stone-50 px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-200 placeholder:text-stone-400 focus:bg-surface focus:ring-2 focus:ring-orange-500 focus:outline-none'
@@ -17,10 +18,12 @@ export function Button({
   className = '',
   children,
   disabled,
+  ref,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants; loading?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants; loading?: boolean; ref?: React.Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={ref}
       type="button"
       className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
       disabled={disabled || loading}
@@ -202,5 +205,54 @@ export function DurationInput({ minutes, onChange, min = 0 }: { minutes: number;
         <option value="h">hours</option>
       </select>
     </div>
+  )
+}
+
+/**
+ * A small confirm dialog, in place of the browser's: the page dims, the card
+ * pops in, Esc or a click outside cancels, and focus starts on Cancel so
+ * Enter never destroys anything by accident.
+ */
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean
+  title: string
+  children: ReactNode
+  confirmLabel: string
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    cancel.current?.focus()
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onCancel()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onCancel])
+  if (!open) return null
+  return createPortal(
+    <div className="fixed inset-0 z-[110] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div className="dialog-backdrop absolute inset-0 bg-stone-950/40 dark:bg-black/50" onClick={onCancel} />
+      <div className="pop-in glass relative w-full max-w-sm rounded-3xl p-6">
+        <h2 id="confirm-title" className="text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
+        <div className="mt-2 text-sm text-stone-600">{children}</div>
+        <div className="mt-6 flex justify-end gap-2">
+          <Button ref={cancel} variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button onClick={onConfirm}>{confirmLabel}</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
