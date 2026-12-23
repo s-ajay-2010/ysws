@@ -11,17 +11,21 @@
 
 .dark {
   color-scheme: dark;
-  --color-surface: oklch(19% 0.005 56);
-  --color-stone-50: oklch(14.7% 0.004 49.25);
-  --color-stone-950: oklch(98.5% 0.001 106.423);
-  --color-stone-100: oklch(21.6% 0.006 56.043);
-  --color-stone-900: oklch(97% 0.001 106.424);
-  --color-stone-200: oklch(26.8% 0.007 34.298);
-  --color-stone-800: oklch(92.3% 0.003 48.717);
-  --color-stone-300: oklch(37.4% 0.01 67.558);
-  --color-stone-700: oklch(86.9% 0.005 56.366);
-  --color-stone-400: oklch(44.4% 0.011 73.639);
-  --color-stone-600: oklch(70.9% 0.01 56.259);
+  /* Soft dark, not black: a warm charcoal page, surfaces a step lighter
+     (lighter = higher, as in Material's dark theme), and off-white text so
+     bright letters don't glare or smear on a dark ground. */
+  --color-surface: oklch(25% 0.006 60);
+  --color-stone-50: oklch(21% 0.006 60);
+  --color-stone-100: oklch(28.5% 0.007 60);
+  --color-stone-200: oklch(33% 0.008 60);
+  --color-stone-300: oklch(41% 0.009 62);
+  --color-stone-400: oklch(56% 0.01 65);
+  --color-stone-500: oklch(67% 0.01 68);
+  --color-stone-600: oklch(75% 0.009 70);
+  --color-stone-700: oklch(84% 0.007 72);
+  --color-stone-800: oklch(89% 0.005 75);
+  --color-stone-900: oklch(92.5% 0.004 80);
+  --color-stone-950: oklch(95% 0.003 80);
   --color-orange-50: oklch(26.6% 0.079 36.259 / 0.35);
   --color-orange-100: oklch(40.8% 0.123 38.172 / 0.45);
   --color-orange-200: oklch(47% 0.157 37.304 / 0.6);
@@ -107,7 +111,8 @@ html {
   --shadow-floating: 0 0 0 1px var(--hairline), 0 4px 12px rgb(0 0 0 / 0.06), 0 20px 44px -22px rgb(0 0 0 / 0.32);
 }
 .dark {
-  --hairline: color-mix(in oklab, var(--color-stone-900) 12%, transparent);
+  --hairline: color-mix(in oklab, var(--color-stone-900) 11%, transparent);
+  --shadow-raised: 0 0 0 1px var(--hairline), 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px -16px rgb(0 0 0 / 0.5);
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0.1);
 }
 
@@ -140,6 +145,22 @@ html {
 body {
   font-feature-settings: 'cv11', 'ss01';
 }
+/* Everything clickable shows the hand (Tailwind 4 leaves buttons on the arrow). */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+[role='menuitem'],
+[role='radio'],
+[role='switch'],
+summary,
+select,
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
 input[type='number'],
 .tabular {
   font-variant-numeric: tabular-nums;
