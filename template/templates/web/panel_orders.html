@@ -6,9 +6,9 @@
 <meta name="csrf-token" content="{{ csrf_token }}">
 <title>Orders - {{ program.name }} panel</title>
 <link rel="stylesheet" href="{% static 'web/style.css' %}?v=13">
-<link rel="stylesheet" href="{% static 'web/panel.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'web/panel.css' %}?v=11">
 </head>
-<body>
+<body class="panel-page">
 <nav>
 <a href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'web:index' %}{% endif %}">Home</a><a href="{% url 'web:shop' %}">Shop</a><a href="{% url 'web:orders' %}">Orders</a><a href="{% url 'web:docs' %}">Docs</a><a href="{% url 'web:panel' %}" class="on">Panel</a>
 <span class="sp"></span>
