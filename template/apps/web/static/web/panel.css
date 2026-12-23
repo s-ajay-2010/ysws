@@ -1,12 +1,4 @@
-/* Admin panel. Colours: Hack Club's brand palette (hackclub.com/brand) on a
-   soft charcoal (near Hack Club's own dark, lifted for comfort). Scoped to
-   <body class="panel-page"> so the participant site keeps its own theme. */
-body.panel-page{
---hc-red:#ec3750;--hc-red-hover:#f0566b;--hc-orange:#ff8c37;--hc-yellow:#f1c40f;--hc-green:#33d6a6;--hc-blue:#338eda;
---bg:#1c1d23;--nav:#17171d;--card:#25262d;--raised:#2e3038;--sunken:#1f2026;--line:#34363f;--line-strong:#454854;
---text:#e8ebf0;--text-soft:#c9d2dd;--muted:#9aa6b8;--faint:#7c8799;--hl:var(--hc-yellow);--bad-text:#ff8a9b;
---or:var(--hc-red);--dk:var(--raised);--gr:var(--hc-green);--gy:var(--raised);
-background:var(--bg);color:var(--text);color-scheme:dark}
+/* Admin panel. Its colours come from style.css's tokens (Hack Club's palette). */
 .panel{max-width:1100px;margin:0 auto}
 .panel h1{font-weight:400;font-size:40px;margin:6px 0 18px}
 .panel h2{font-weight:400;font-size:26px;margin-bottom:10px}
@@ -71,7 +63,7 @@ td.bal{white-space:nowrap;color:var(--hl)}
 .si .img{font-family:Itim,'Comic Sans MS',cursive}
 .si .img span{font-size:18px;color:var(--muted);opacity:.8}
 .si .sm.ed{background:var(--hc-red);color:#fff}
-.si .sm.ed:hover{background:var(--hc-red-hover)}
+.si .sm.ed:hover{background:var(--accent-hover)}
 .si .ds{height:auto;min-height:110px;max-height:150px;padding:4px 8px;font-size:16px}
 .si .ds b{display:block;font-weight:400;font-size:22px;color:var(--text)}
 .si .ds .meta{display:block;font-size:15px;color:var(--text);margin-bottom:4px}
@@ -104,30 +96,3 @@ td.bal{white-space:nowrap;color:var(--hl)}
 .filters{align-items:center}
 .filters .clear{color:var(--hl);font-size:18px}
 .filters .count{margin-left:auto;font-size:17px;opacity:.85}
-
-/* The site's shared pieces, in the panel's colours. */
-body.panel-page nav{background:var(--nav);border-bottom:1px solid var(--line)}
-body.panel-page nav a{color:var(--text-soft)}body.panel-page nav a:hover{color:var(--text)}body.panel-page nav a.on{color:var(--hc-red)}
-body.panel-page :focus-visible{outline:3px solid rgba(236,55,80,.45);outline-offset:2px}
-body.panel-page input,body.panel-page select,body.panel-page textarea{accent-color:var(--hc-red)}
-body.panel-page .filters button:hover,body.panel-page .pb:not(:disabled):hover{filter:brightness(1.08)}
-body.panel-page .msg{background:var(--raised);color:var(--text)}
-body.panel-page .msg.error{background:rgba(236,55,80,.16);color:var(--bad-text)}
-body.panel-page .msg.success{background:rgba(51,214,166,.14);color:#6fe3c1}
-body.panel-page .err{color:var(--bad-text)}
-body.panel-page .acct-menu{background:var(--card);border-color:var(--line)}
-body.panel-page .acct-who{color:var(--muted)}body.panel-page .acct-menu button{color:var(--text)}
-body.panel-page .acct-menu button:hover,body.panel-page .acct-menu button:focus-visible{background:var(--raised)}
-body.panel-page .acct-menu form{border-top-color:var(--line)}
-/* Pop-ups (user editor, shop item editor, fulfil): a raised card, not parchment. */
-body.panel-page .mb{background:var(--card);border:1px solid var(--line-strong);border-radius:28px;color:var(--text);box-shadow:0 20px 48px -20px rgba(0,0,0,.6)}
-body.panel-page .mb label.up,body.panel-page .mb p.up{color:var(--text)}
-body.panel-page .mb .sv{border-color:var(--hc-red);color:#fff;background:var(--hc-red)}
-/* Shop item cards. */
-body.panel-page .pj .img{background:var(--sunken);border-color:var(--line);color:var(--muted)}
-body.panel-page .pj .ds{background:var(--card);color:var(--text-soft)}
-body.panel-page .pj .bt button{background:var(--raised);color:var(--text-soft)}
-body.panel-page .pj.new{background:transparent;border:2px dashed var(--line-strong);color:var(--muted)}
-body.panel-page .sm{background:var(--raised);color:var(--text)}body.panel-page .sm:hover{background:var(--line-strong)}
-body.panel-page .mb textarea,body.panel-page .mb input:not([type]),body.panel-page .mb input[type=text],body.panel-page .mb input[type=email],body.panel-page .mb input[type=number],body.panel-page .mb input[type=url],body.panel-page .mb select{background:var(--sunken);border-color:var(--line-strong);color:var(--text)}
-body.panel-page .mb input::placeholder,body.panel-page .mb textarea::placeholder,body.panel-page #ud input::placeholder{color:var(--faint)}

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Users - {{ program.name }} panel</title>
-<link rel="stylesheet" href="{% static 'web/style.css' %}?v=13">
-<link rel="stylesheet" href="{% static 'web/panel.css' %}?v=12">
+<link rel="stylesheet" href="{% static 'web/style.css' %}?v=14">
+<link rel="stylesheet" href="{% static 'web/panel.css' %}?v=13">
 </head>
-<body class="panel-page">
+<body>
 <nav>
 <a href="{% if user.is_authenticated %}{% url 'web:home' %}{% else %}{% url 'web:index' %}{% endif %}">Home</a><a href="{% url 'web:shop' %}">Shop</a><a href="{% url 'web:orders' %}">Orders</a><a href="{% url 'web:docs' %}">Docs</a><a href="{% url 'web:panel' %}" class="on">Panel</a>
 <span class="sp"></span>

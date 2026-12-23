@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="404">
-<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="480" y2="300"><stop offset="0" stop-color="#7a4a12"/><stop offset="1" stop-color="#a8742c"/></linearGradient></defs>
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="480" y2="300"><stop offset="0" stop-color="#c8243d"/><stop offset="1" stop-color="#ff5f74"/></linearGradient></defs>
 <style>
 path{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.o{stroke:#f3e6d3;stroke-width:50}
+.o{stroke:#fdeef0;stroke-width:50}
 .f{stroke:url(#g);stroke-width:40}
 .l{transform-box:fill-box;transform-origin:50% 80%;animation:jig .9s ease-out both;animation-delay:calc(var(--i)*70ms)}
 @keyframes jig{0%{transform:translateY(-14px) rotate(-7deg)}30%{transform:translateY(0) rotate(5deg)}55%{transform:rotate(-3deg)}80%{transform:rotate(1.5deg)}100%{transform:none}}

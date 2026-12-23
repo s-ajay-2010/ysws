@@ -5,13 +5,43 @@
 }
 
 :root {
-    --bg: #7a6244;
-    --nav: #4a3a2a;
-    --card: #75572f;
-    --or: #9c6c2c;
-    --dk: #5e4727;
-    --gr: #2e9e47;
-    --gy: #6b5b4b;
+    /* Hack Club's brand palette (hackclub.com/brand) on a soft charcoal, near
+       Hack Club's own dark (#17171d) but lifted so it isn't harsh. The admin
+       panel (panel.css) uses the same tokens. */
+    --hc-red: #ec3750;
+    --hc-orange: #ff8c37;
+    --hc-yellow: #f1c40f;
+    --hc-green: #33d6a6;
+    --hc-cyan: #5bc0de;
+    --hc-blue: #338eda;
+    --hc-purple: #a633d6;
+    --hc-muted: #8492a6;
+
+    --bg: #1c1d23;
+    --nav: #17171d;
+    --card: #25262d;
+    --raised: #2e3038;
+    --sunken: #1f2026;
+    --line: #34363f;
+    --line-strong: #454854;
+    --text: #e8ebf0;
+    --text-soft: #c9d2dd;
+    --muted: #9aa6b8;
+    --faint: #7c8799;
+    --hl: var(--hc-yellow);
+    --accent: var(--hc-red);
+    --accent-hover: #f0566b;
+    --ok-strong: #17a37d;
+    --bad-strong: #c8243d;
+    --bad-text: #ff8a9b;
+    --warn: var(--hc-orange);
+    --warn-ink: #3f1d02;
+
+    /* Older names, still used below. */
+    --or: var(--accent);
+    --dk: var(--raised);
+    --gr: var(--ok-strong);
+    --gy: var(--raised);
     color-scheme: dark
 }
 
@@ -27,7 +57,7 @@ body {
 
 body {
     background: var(--bg);
-    color: #fff;
+    color: var(--text);
     font-family: Itim, 'Comic Sans MS', cursive;
     padding-top: env(safe-area-inset-top, 0px)
 }
@@ -52,7 +82,7 @@ nav a {
 }
 
 nav a.on {
-    color: #e8c888;
+    color: var(--hl);
 }
 
 /* FAQ */
@@ -79,7 +109,7 @@ nav a.on {
 .faq summary::after {
     content: "+";
     font-size: 30px;
-    color: #c9a030;
+    color: var(--hl);
 }
 
 .faq details[open] summary::after {
@@ -90,11 +120,11 @@ nav a.on {
     padding: 0 20px 18px;
     font-size: 20px;
     max-width: none;
-    color: #F5E4B0;
+    color: var(--text-soft);
 }
 
 .faq details p a {
-    color: #F5E4B0;
+    color: var(--text-soft);
     text-decoration: underline;
 }
 
@@ -107,12 +137,12 @@ nav a.on {
     height: 62px;
     border-radius: 50%;
     cursor: pointer;
-    background: radial-gradient(circle at 40% 30%, #e8a0a0 0, #6a5a9a 35%, #2a4a6a 70%, #1a2a3a)
+    background: radial-gradient(circle at 40% 30%, #ff8c37 0, #ec3750 35%, #a633d6 70%, #338eda)
 }
 
 .login {
-    background: #8a6a40;
-    color: #c9a878;
+    background: var(--accent);
+    color: #fff;
     border: 0;
     border-radius: 12px;
     padding: 8px 14px;
@@ -136,7 +166,7 @@ main {
     min-height: calc(100vh - 72px);
     margin: -24px -28px;
     padding: 24px 28px;
-    background: radial-gradient(ellipse at 20% 30%, #9a8268, transparent 50%), radial-gradient(ellipse at 80% 70%, #5e4e3c, transparent 55%), #76624c
+    background: radial-gradient(ellipse at 20% 30%, rgba(236, 55, 80, .12), transparent 50%), radial-gradient(ellipse at 80% 70%, var(--bg), transparent 55%), rgba(51, 142, 218, .1)
 }
 
 #home svg {
@@ -265,7 +295,8 @@ main {
 }
 
 .s-w {
-    background: #9a6a2c
+    background: var(--warn);
+    color: var(--warn-ink)
 }
 
 .s-c {
@@ -282,19 +313,19 @@ main {
 
 .pj .img {
     height: 66px;
-    background: #1f3d2e;
-    border-left: 4px solid #6a7aa0;
-    border-right: 4px solid #6a7aa0;
+    background: var(--sunken);
+    border-left: 4px solid var(--line);
+    border-right: 4px solid var(--line);
     text-align: center;
     font: 22px/1.2 monospace;
     padding-top: 6px;
     overflow: hidden;
-    color: #dde
+    color: var(--muted)
 }
 
 .pj .ds {
-    background: #9a7425;
-    color: #f0d89a;
+    background: var(--card);
+    color: var(--text-soft);
     font-size: 17px;
     padding: 2px 4px;
     height: 148px
@@ -311,15 +342,15 @@ main {
     font: inherit;
     font-size: 25px;
     cursor: pointer;
-    color: #8a6a3c
+    color: var(--faint)
 }
 
 .pj .bt button:first-child {
-    background: #5e4727
+    background: var(--raised)
 }
 
 .pj .bt button:last-child {
-    background: #7a5424
+    background: var(--line-strong)
 }
 
 /* ship checks */
@@ -332,8 +363,8 @@ main {
 .sc h1 {
     width: fit-content;
     margin: 0 auto 34px;
-    background: #8a5f27;
-    color: #a87a38;
+    background: var(--card);
+    color: var(--hl);
     font-size: 44px;
     font-weight: 400;
     padding: 6px 12px;
@@ -344,8 +375,8 @@ main {
     display: flex;
     align-items: center;
     gap: 14px;
-    background: #8a5f27;
-    color: #5a3a10;
+    background: var(--card);
+    color: var(--text);
     border-radius: 10px;
     padding: 8px 8px 8px 6px;
     margin-bottom: 14px;
@@ -361,7 +392,7 @@ main {
 
 .ck small {
     display: block;
-    color: #b0182c;
+    color: var(--bad-text);
     font-size: 15px
 }
 
@@ -371,7 +402,7 @@ main {
     height: 44px;
     flex: none;
     border-radius: 8px;
-    background: #6a4716;
+    background: var(--sunken);
     margin: 0;
     cursor: pointer;
     display: grid;
@@ -380,7 +411,7 @@ main {
 
 .ck input:checked::after {
     content: '\2713';
-    color: #e8b860;
+    color: #fff;
     font-size: 32px
 }
 
@@ -388,7 +419,7 @@ main {
 #md {
     position: fixed;
     inset: 72px 0 0 0;
-    background: rgba(122, 98, 68, .45);
+    background: rgba(10, 11, 15, .6);
     backdrop-filter: blur(6px);
     display: none;
     align-items: center;
@@ -403,8 +434,8 @@ main {
 
 .mb {
     width: min(590px, 100%);
-    background: #9c7230;
-    border: 2px solid #000;
+    background: var(--card);
+    border: 2px solid var(--line-strong);
     border-radius: 60px;
     padding: 40px 10px 14px;
     text-align: center
@@ -414,11 +445,11 @@ main {
     display: block;
     width: 80%;
     margin: 0 auto 24px;
-    border: 1.5px solid #000;
+    border: 1.5px solid var(--line-strong);
     border-radius: 30px;
     padding: 8px;
     font-size: 28px;
-    color: #7a5a20;
+    color: var(--text);
     cursor: pointer
 }
 
@@ -426,10 +457,10 @@ main {
 .mb textarea {
     display: block;
     width: 100%;
-    background: #7a5420;
-    border: 2px solid #6a4a1c;
+    background: var(--sunken);
+    border: 2px solid var(--line-strong);
     border-radius: 6px;
-    color: #e8c888;
+    color: var(--text);
     font: inherit;
     padding: 2px 12px;
     outline: 0
@@ -437,7 +468,7 @@ main {
 
 .mb input::placeholder,
 .mb textarea::placeholder {
-    color: #5a3e14
+    color: var(--muted)
 }
 
 .mb #mn {
@@ -461,9 +492,9 @@ main {
 
 .mb .sv {
     margin-top: 6px;
-    border: 3px solid #6a4a1c;
+    border: 3px solid var(--line-strong);
     background: transparent;
-    color: #6a3e08;
+    color: var(--accent);
     border-radius: 14px;
     font: inherit;
     font-size: 30px;
@@ -546,7 +577,7 @@ a.login {
 }
 
 .alt {
-    background: #6d5638
+    background: var(--raised)
 }
 
 footer {
@@ -569,9 +600,9 @@ nav button.av {
     display: block;
     width: fit-content;
     margin: 0px auto 0;
-    background: #4a3f36;
-    color: #c9a878;
-    border: 3px solid #1a1208;
+    background: var(--accent);
+    color: #fff;
+    border: 0;
     border-radius: 30px;
     padding: 12px 40px;
     font: inherit;
@@ -580,7 +611,7 @@ nav button.av {
 }
 
 .cta:hover {
-    background: #5a4c40
+    background: var(--accent-hover)
 }
 
 .msgs {
@@ -589,7 +620,7 @@ nav button.av {
 }
 
 .msg {
-    background: #4a3a2a;
+    background: var(--raised);
     border-radius: 8px;
     padding: 10px 14px;
     margin-bottom: 8px;
@@ -597,15 +628,15 @@ nav button.av {
 }
 
 .msg.error {
-    background: #7a2a2a
+    background: var(--bad-strong)
 }
 
 .msg.success {
-    background: #2e7a47
+    background: var(--ok-strong)
 }
 
 .err {
-    color: #ffb0b8;
+    color: var(--bad-text);
     font-size: 18px;
     margin: -6px 0 10px
 }
@@ -615,8 +646,8 @@ nav button.av {
     left: 50%;
     bottom: 24px;
     transform: translateX(-50%);
-    background: #4a3a2a;
-    border: 2px solid #1a1208;
+    background: var(--raised);
+    border: 2px solid var(--line);
     border-radius: 14px;
     padding: 10px 18px;
     font-size: 20px;
@@ -624,7 +655,7 @@ nav button.av {
 }
 
 .toast.bad {
-    background: #7a2a2a
+    background: var(--bad-strong)
 }
 
 .item .buy:disabled {
@@ -645,13 +676,13 @@ a.buy {
 }
 
 .pj.new {
-    background: #6d5638;
+    background: var(--raised);
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: 256px;
     font-size: 30px;
-    color: #c9a878;
+    color: var(--muted);
     cursor: pointer;
     border: 0;
     font-family: inherit
@@ -680,10 +711,10 @@ a.buy {
 .sc .fl input {
     display: block;
     width: 100%;
-    background: #7a5420;
-    border: 2px solid #6a4a1c;
+    background: var(--sunken);
+    border: 2px solid var(--line-strong);
     border-radius: 10px;
-    color: #e8c888;
+    color: var(--text);
     font: inherit;
     font-size: 20px;
     padding: 6px 14px;
@@ -698,7 +729,7 @@ a.buy {
 }
 
 .sc .nt {
-    background: #5e4727;
+    background: var(--raised);
     border-radius: 10px;
     padding: 10px 14px;
     margin-bottom: 22px;
@@ -710,10 +741,10 @@ a.buy {
 }
 
 .ft {
-    background: #2A1A08;
+    background: var(--nav);
     /* margin-left: 16px; */
     min-height: 25vh;
-    border-top: 4px dashed #c9a030;
+    border-top: 4px dashed var(--hl);
     border-radius: 32px 32px 0 0;
     padding: 0 48px;
     display: flex;
@@ -733,14 +764,14 @@ a.buy {
     margin: 0;
     font-size: 24px;
     font-weight: 400;
-    color: #c9a030
+    color: var(--hl)
 }
 
 .ft p {
     margin: 0;
     width: 320px;
     max-width: 100%;
-    color: #F5E4B0;
+    color: var(--text-soft);
     font-size: 17px;
     font-weight: 300
 }
@@ -748,18 +779,18 @@ a.buy {
 .ft .ft-copy {
     display: flex;
     align-items: center;
-    color: #A3926D;
+    color: var(--faint);
     font-size: 14px
 }
 
 .ft a {
-    color: #F5E4B0;
+    color: var(--text-soft);
     text-decoration: none;
     font-size: 18px
 }
 
 .ft a:hover {
-    color: #c9a030;
+    color: var(--hl);
     text-decoration: underline
 }
 
@@ -801,8 +832,8 @@ a.buy {
 .sm {
     border: 0;
     border-radius: 8px;
-    background: #5e4727;
-    color: #e8c888;
+    background: var(--raised);
+    color: var(--hl);
     font: inherit;
     font-size: 17px;
     padding: 2px 12px;
@@ -810,7 +841,7 @@ a.buy {
 }
 
 .sm:hover {
-    background: #7a5424
+    background: var(--line-strong)
 }
 
 .pj {
@@ -879,20 +910,20 @@ a.buy {
 }
 
 .steps li {
-    background: #5e4727;
-    color: #c9a878;
+    background: var(--raised);
+    color: var(--muted);
     border-radius: 20px;
     padding: 4px 14px;
     font-size: 18px
 }
 
 .steps li.on {
-    background: #9c6c2c;
+    background: var(--accent);
     color: #fff
 }
 
 .steps li.done {
-    background: #2e7a47;
+    background: var(--ok-strong);
     color: #fff
 }
 
@@ -905,10 +936,10 @@ a.buy {
 .sc .ht input[type=search] {
     display: block;
     width: 100%;
-    background: #7a5420;
-    border: 2px solid #6a4a1c;
+    background: var(--sunken);
+    border: 2px solid var(--line-strong);
     border-radius: 10px;
-    color: #e8c888;
+    color: var(--text);
     font: inherit;
     font-size: 19px;
     padding: 4px 12px;
@@ -916,7 +947,7 @@ a.buy {
 }
 
 .ht input[type=search]::placeholder {
-    color: #c9a878
+    color: var(--muted)
 }
 
 .ht-list {
@@ -925,7 +956,7 @@ a.buy {
     margin: 0;
     max-height: 320px;
     overflow: auto;
-    background: #5e4727;
+    background: var(--raised);
     border-radius: 10px
 }
 
@@ -954,7 +985,7 @@ a.buy {
     margin: 0;
     width: 20px;
     height: 20px;
-    accent-color: #9c6c2c;
+    accent-color: var(--accent);
     flex: none
 }
 
@@ -966,7 +997,7 @@ a.buy {
 .ht-list em {
     font-style: normal;
     font-size: 16px;
-    color: #e8c888;
+    color: var(--hl);
     white-space: nowrap
 }
 
@@ -985,8 +1016,8 @@ a.buy {
     display: flex;
     gap: 12px;
     align-items: flex-start;
-    background: #8a5f27;
-    color: #2e1d06;
+    background: var(--card);
+    color: var(--text);
     border-radius: 10px;
     padding: 8px 12px;
     margin-bottom: 8px;
@@ -1002,17 +1033,17 @@ a.buy {
     place-items: center;
     font-size: 17px;
     color: #fff;
-    background: #2e7a47
+    background: var(--ok-strong)
 }
 
 .rows li.bad b {
-    background: #8a3030
+    background: var(--bad-strong)
 }
 
 .rows li small {
     display: block;
     font-size: 15px;
-    color: #4a300c;
+    color: var(--muted);
     overflow-wrap: anywhere
 }
 
@@ -1025,14 +1056,14 @@ a.buy {
 }
 
 .nav-b .bk {
-    color: #e8c888;
+    color: var(--hl);
     font-size: 20px
 }
 
 .nav-b .go {
     border: 0;
     border-radius: 8px;
-    background: #9c6c2c;
+    background: var(--accent);
     color: #fff;
     font: inherit;
     font-size: 26px;
@@ -1044,11 +1075,11 @@ a.buy {
 }
 
 .nav-b .go.ship {
-    background: #2e7a47
+    background: var(--ok-strong)
 }
 
 .rv {
-    background: #5e4727;
+    background: var(--raised);
     border-radius: 12px;
     padding: 14px 18px;
     margin-bottom: 8px
@@ -1072,7 +1103,7 @@ a.buy {
 }
 
 .rv dt {
-    color: #c9a878
+    color: var(--muted)
 }
 
 .rv dd {
@@ -1086,8 +1117,8 @@ a.buy {
     opacity: .8
 }
 
-.rv a {
-    color: #e8c888
+.rv a:not(.st-btn) {
+    color: var(--hl)
 }
 
 @media(max-width:600px) {
@@ -1114,8 +1145,8 @@ a.buy {
     top: calc(100% + 8px);
     right: 0;
     min-width: 200px;
-    background: #5e4727;
-    border: 2px solid #3a2a14;
+    background: var(--raised);
+    border: 2px solid var(--line);
     border-radius: 12px;
     padding: 6px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
@@ -1129,7 +1160,7 @@ a.buy {
 .acct-who {
     margin: 4px 10px 6px;
     font-size: 15px;
-    color: #c9a878;
+    color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap
@@ -1146,7 +1177,7 @@ a.buy {
     padding: 8px 10px;
     font: inherit;
     font-size: 20px;
-    color: #f5e4b0;
+    color: var(--text-soft);
     text-decoration: none;
     cursor: pointer
 }
@@ -1155,7 +1186,7 @@ a.buy {
 .acct-menu button:hover,
 .acct-menu a:focus-visible,
 .acct-menu button:focus-visible {
-    background: #7a5424;
+    background: var(--line-strong);
     outline: 0
 }
 
@@ -1192,7 +1223,7 @@ a.buy {
 .st-btn {
     display: inline-block;
     margin-top: 14px;
-    background: #9c6c2c;
+    background: var(--accent);
     color: #fff;
     border-radius: 8px;
     padding: 6px 16px;
@@ -1225,8 +1256,8 @@ a.buy {
 
 .wip-tag {
     display: inline-block;
-    background: #9a6a2c;
-    color: #fff;
+    background: var(--warn);
+    color: var(--warn-ink);
     border-radius: 14px;
     padding: 2px 14px;
     font-size: 16px !important
@@ -1243,9 +1274,9 @@ a.buy {
 
 .ofl select,
 .ofl button {
-    background: #5e4727;
-    color: #f5e4b0;
-    border: 2px solid #4a3a2a;
+    background: var(--raised);
+    color: var(--text-soft);
+    border: 2px solid var(--raised);
     border-radius: 10px;
     font: inherit;
     font-size: 18px;
@@ -1253,7 +1284,7 @@ a.buy {
 }
 
 .ofl button {
-    background: #9c6c2c;
+    background: var(--accent);
     color: #fff;
     cursor: pointer
 }
@@ -1265,7 +1296,7 @@ a.buy {
 }
 
 #orders .clear {
-    color: #e8c888;
+    color: var(--hl);
     font-size: 18px
 }
 
@@ -1278,7 +1309,7 @@ a.buy {
     justify-content: center;
     text-align: center;
     padding: 24px;
-    background: radial-gradient(ellipse at 20% 30%, #9a8268, transparent 50%), radial-gradient(ellipse at 80% 70%, #5e4e3c, transparent 55%), #76624c
+    background: radial-gradient(ellipse at 20% 30%, rgba(236, 55, 80, .12), transparent 50%), radial-gradient(ellipse at 80% 70%, var(--bg), transparent 55%), rgba(51, 142, 218, .1)
 }
 
 .nf-num {
@@ -1290,11 +1321,11 @@ a.buy {
 .nf-msg {
     margin-top: 18px;
     font-size: 24px;
-    color: #f5e4b0
+    color: var(--text-soft)
 }
 
 .nf-msg a {
-    color: #f5e4b0;
+    color: var(--text-soft);
     text-decoration: underline
 }
 
@@ -1322,3 +1353,31 @@ a.buy {
     margin: 12px auto;
     text-align: center;
 }
+
+/* Theme finish (shared with the admin panel): hairlines, tinted banners,
+   card-style pop-ups, a soft accent focus ring. */
+nav{background:var(--nav);border-bottom:1px solid var(--line)}
+nav a{color:var(--text-soft)}nav a:hover{color:var(--text)}nav a.on{color:var(--hc-red)}
+:focus-visible{outline:3px solid rgba(236,55,80,.45);outline-offset:2px}
+input,select,textarea{accent-color:var(--hc-red)}
+.filters button:hover,.pb:not(:disabled):hover{filter:brightness(1.08)}
+.msg{background:var(--raised);color:var(--text)}
+.msg.error{background:rgba(236,55,80,.16);color:var(--bad-text)}
+.msg.success{background:rgba(51,214,166,.14);color:#6fe3c1}
+.err{color:var(--bad-text)}
+.acct-menu{background:var(--card);border-color:var(--line)}
+.acct-who{color:var(--muted)}.acct-menu button{color:var(--text)}
+.acct-menu button:hover,.acct-menu button:focus-visible{background:var(--raised)}
+.acct-menu form{border-top-color:var(--line)}
+/* Pop-ups (project, user, shop item and fulfil editors): a raised card. */
+.mb{background:var(--card);border:1px solid var(--line-strong);border-radius:28px;color:var(--text);box-shadow:0 20px 48px -20px rgba(0,0,0,.6)}
+.mb label.up,.mb p.up{color:var(--text)}
+.mb .sv{border-color:var(--hc-red);color:#fff;background:var(--hc-red)}
+/* Project and shop item cards. */
+.pj .img{background:var(--sunken);border-color:var(--line);color:var(--muted)}
+.pj .ds{background:var(--card);color:var(--text-soft)}
+.pj .bt button{background:var(--raised);color:var(--text-soft)}
+.pj.new{background:transparent;border:2px dashed var(--line-strong);color:var(--muted)}
+.sm{background:var(--raised);color:var(--text)}.sm:hover{background:var(--line-strong)}
+.mb textarea,.mb input:not([type]),.mb input[type=text],.mb input[type=email],.mb input[type=number],.mb input[type=url],.mb select{background:var(--sunken);border-color:var(--line-strong);color:var(--text)}
+.mb input::placeholder,.mb textarea::placeholder,#ud input::placeholder{color:var(--faint)}
