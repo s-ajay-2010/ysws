@@ -63,3 +63,11 @@ class AnalysisUse(models.Model):
 
     account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="analyses")
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+
+class Draft(models.Model):
+    """The blueprint an account is working on, so it follows them between devices."""
+
+    account = models.OneToOneField(Account, on_delete=models.CASCADE, related_name="draft")
+    blueprint = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(default=timezone.now)

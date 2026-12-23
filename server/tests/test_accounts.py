@@ -257,3 +257,42 @@ def test_nda_endpoint_url_is_accepted_as_the_base(client, settings):
     )
     data = _post(client, "/api/validate", {"blueprint": bp}).json()
     assert data["ysws"]["env"]["NDA_API_BASE"] == "https://nda.example.org"
+
+
+# -- drafts follow the account ---------------------------------------------------------
+
+
+def _send(client, method, body=None):
+    token = client.get("/api/config").json()["csrf_token"]
+    return client.generic(
+        method,
+        "/api/draft",
+        data=json.dumps(body) if body is not None else "",
+        content_type="application/json",
+        HTTP_X_CSRFTOKEN=token,
+    )
+
+
+def test_a_draft_follows_the_account_to_another_device(account):
+    laptop, phone = signed_in_client(account), signed_in_client(account)
+    assert laptop.get("/api/draft").json() == {"draft": None}
+    saved = _send(laptop, "PUT", {"blueprint": {"program": {"name": "Pixel Forge"}}})
+    assert saved.status_code == 200
+    draft = phone.get("/api/draft").json()["draft"]
+    assert draft["blueprint"]["program"]["name"] == "Pixel Forge" and draft["updated_at"]
+    assert _send(phone, "DELETE").json() == {"draft": None}
+    assert laptop.get("/api/draft").json() == {"draft": None}
+
+
+def test_drafts_are_private_and_checked(account):
+    other = Account.objects.create(hca_sub="hca-other", email="other@example.com")
+    _send(signed_in_client(other), "PUT", {"blueprint": {"program": {"name": "Secret"}}})
+    mine = signed_in_client(account)
+    assert mine.get("/api/draft").json() == {"draft": None}
+    assert _send(mine, "PUT", {"blueprint": "nope"}).status_code == 400
+    big = {"blueprint": {"x": "a" * 300_000}}
+    assert _send(mine, "PUT", big).status_code == 400
+    assert Client(enforce_csrf_checks=True).get("/api/draft").status_code == 401
+    # Without the CSRF token, a save is refused.
+    raw = mine.put("/api/draft", data="{}", content_type="application/json")
+    assert raw.status_code == 403

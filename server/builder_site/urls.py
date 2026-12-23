@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/auth/dev-login", views.auth_dev_login),
     path("api/auth/logout", views.auth_logout),
     path("api/generations", views.generations_view),
+    path("api/draft", views.draft_view),
     path("api/review-platform/analyze", views.analyze_platform_view),
     path("api/starter-preview", views.starter_preview_view),
     path("api/generations/<int:pk>", views.generation_view),

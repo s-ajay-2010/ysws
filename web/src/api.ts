@@ -1,4 +1,4 @@
-import type { Blueprint, PlatformAnalysis } from './blueprint'
+import { forgetLocalDraft, type Blueprint, type PlatformAnalysis } from './blueprint'
 
 let csrf = ''
 
@@ -69,7 +69,17 @@ export async function loadConfig(): Promise<Config> {
 }
 
 export const devLogin = () => request('/api/auth/dev-login', { method: 'POST' })
-export const logout = () => request('/api/auth/logout', { method: 'POST' })
+// Signing out also forgets this browser's copy of the draft: on a shared
+// computer, the next person mustn't see it (it's still on the server).
+export const logout = () => request('/api/auth/logout', { method: 'POST' }).then((r) => {
+  forgetLocalDraft()
+  return r
+})
+
+export type ServerDraft = { blueprint: Partial<Blueprint>; updated_at: string }
+export const getDraft = () => request<{ draft: ServerDraft | null }>('/api/draft').then((d) => d.draft)
+export const putDraft = (blueprint: Blueprint, keepalive = false) =>
+  request<{ draft: ServerDraft }>('/api/draft', { method: 'PUT', json: { blueprint }, keepalive }).then((d) => d.draft)
 export const listGenerations = () => request<{ generations: Generation[] }>('/api/generations')
 export const getGeneration = (id: number) => request<Generation & { blueprint: Blueprint }>(`/api/generations/${id}`)
 export const deleteGeneration = (id: number) => request(`/api/generations/${id}`, { method: 'DELETE' })

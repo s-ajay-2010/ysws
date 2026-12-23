@@ -6,7 +6,8 @@ import { Landing } from './landing'
 import { Tour, hasToured, type TourStop } from './tour'
 import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
-import { clearDraft, loadDraft, saveDraft, slugify, stageLabel, type Blueprint } from './blueprint'
+import { slugify, stageLabel, type Blueprint } from './blueprint'
+import { useDraft } from './drafts'
 import { STEPS, type Update } from './steps'
 import { Button, Card, ConfirmDialog, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
 
@@ -278,7 +279,7 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
 export default function App() {
   const [config, setConfig] = useState<Config | null>(null)
   const [failed, setFailed] = useState(false)
-  const [bp, setBp] = useState<Blueprint | null>(null)
+  const { bp, setBp, synced } = useDraft(config?.account ?? null, config?.defaults ?? null)
   const [step, setStep] = useState(0)
   const [view, setView] = useState<'home' | 'build' | 'history'>('home')
   const [touring, setTouring] = useState(false)
@@ -290,7 +291,6 @@ export default function App() {
     loadConfig()
       .then((c) => {
         setConfig(c)
-        setBp((prev) => prev ?? loadDraft(c.defaults))
         const params = new URLSearchParams(window.location.search)
         // Back from GitHub: open the last step.
         if (params.get('github')) {
@@ -320,13 +320,9 @@ export default function App() {
     go(0)
   }
 
-  useEffect(() => {
-    if (bp) saveDraft(bp)
-  }, [bp])
 
   const startBuilding = (fresh: boolean) => {
     if (fresh && config) {
-      clearDraft()
       setBp(structuredClone(config.defaults))
     }
     setView('build')
@@ -369,6 +365,9 @@ export default function App() {
           {view === 'build' && (
             <span className="hidden min-w-0 truncate text-sm text-stone-400 sm:block">
               / {bp.program.name || 'New backend'}
+              <span className="ml-2 text-xs text-stone-400" title={synced === 'offline' ? 'Saved in this browser; it will reach your other devices once the server answers.' : 'Saved to your account, so it follows you to other devices.'}>
+                {synced === 'saving' ? '· Saving…' : synced === 'offline' ? '· Saved here only' : '· Saved'}
+              </span>
             </span>
           )}
           <div className="ml-auto" />

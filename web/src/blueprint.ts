@@ -101,6 +101,28 @@ export function slugify(name: string): string {
 }
 
 const STORAGE_KEY = 'ysws-builder-blueprint'
+const META_KEY = 'ysws-builder-draft-meta'
+
+/** Whose draft this browser holds, when it was last edited here, and the
+ *  server's timestamp for the copy it last saw or saved (ms; 0 = never). */
+export type DraftMeta = { owner: string; editedAt: number; syncedAt: number }
+
+export function draftMeta(): DraftMeta | null {
+  try {
+    const raw = localStorage.getItem(META_KEY)
+    return raw ? (JSON.parse(raw) as DraftMeta) : null
+  } catch {
+    return null
+  }
+}
+
+export function setDraftMeta(meta: DraftMeta) {
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify(meta))
+  } catch {
+    /* private mode: fine */
+  }
+}
 
 export function saveDraft(bp: Blueprint) {
   try {
@@ -110,27 +132,35 @@ export function saveDraft(bp: Blueprint) {
   }
 }
 
-export function loadDraft(defaults: Blueprint): Blueprint {
+/** A saved (possibly older, partial) blueprint laid over today's defaults. */
+export function withDefaults(saved: Partial<Blueprint>, defaults: Blueprint): Blueprint {
+  const out = structuredClone(defaults) as Record<string, unknown>
+  for (const [key, value] of Object.entries(saved)) {
+    if (!(key in out)) continue
+    const base = out[key]
+    out[key] = base && typeof base === 'object' && !Array.isArray(base) && value && typeof value === 'object' && !Array.isArray(value)
+      ? { ...base, ...value }
+      : value
+  }
+  return out as Blueprint
+}
+
+export function loadDraft(defaults: Blueprint): Blueprint | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return defaults
-    const saved = JSON.parse(raw) as Partial<Blueprint>
-    const out = structuredClone(defaults) as Record<string, unknown>
-    for (const [key, value] of Object.entries(saved)) {
-      if (!(key in out)) continue
-      const base = out[key]
-      out[key] = base && typeof base === 'object' && !Array.isArray(base) && value && typeof value === 'object' && !Array.isArray(value)
-        ? { ...base, ...value }
-        : value
-    }
-    return out as Blueprint
+    return raw ? withDefaults(JSON.parse(raw) as Partial<Blueprint>, defaults) : null
   } catch {
-    return defaults
+    return null
   }
 }
 
-export function clearDraft() {
-  localStorage.removeItem(STORAGE_KEY)
+export function forgetLocalDraft() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(META_KEY)
+  } catch {
+    /* nothing to forget */
+  }
 }
 
 /** How many stages of the pipeline are reviews (each needs its own person). */

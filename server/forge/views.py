@@ -6,6 +6,7 @@ account, and (``BUILDER_REQUIRE_NDA``) a signed Hack Club NDA.
 * ``GET  /api/config`` - who's signed in, NDA state, defaults, a CSRF token
 * ``GET  /api/auth/login`` / ``callback``, ``POST /api/auth/logout``
 * ``GET  /api/generations`` - backends you made; ``GET/DELETE .../<id>``
+* ``GET/PUT/DELETE /api/draft`` - the blueprint you're working on
 * ``POST /api/validate`` - ``{blueprint}`` -> errors, ``ysws.json``, endpoints
 * ``POST /api/download`` - ``{blueprint}`` -> the backend as a zip
 * ``GET  /api/github/login`` and ``/api/github/callback`` - connect GitHub
@@ -39,7 +40,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from forge import github, hca, nda, platform_docs
 from forge.blueprint import REPO_NAME_RE, merged, summary, to_ysws
-from forge.models import Account, AnalysisUse, Generation
+from forge.models import Account, AnalysisUse, Draft, Generation
 from forge.render import as_zip, render
 
 logger = logging.getLogger(__name__)
@@ -323,6 +324,39 @@ def download_view(request):
     response["Content-Disposition"] = f'attachment; filename="{slug}-backend.zip"'
     return response
 
+
+
+# -- the draft --------------------------------------------------------------------------
+
+
+def _draft_json(draft: Draft | None) -> dict:
+    if draft is None:
+        return {"draft": None}
+    return {"draft": {"blueprint": draft.blueprint, "updated_at": draft.updated_at.isoformat()}}
+
+
+@account_required
+def draft_view(request):
+    """The account's work-in-progress blueprint, so it follows them between devices.
+
+    ``GET`` -> ``{draft: {blueprint, updated_at} | null}``; ``PUT {blueprint}``
+    saves it (the latest save wins); ``DELETE`` clears it.
+    """
+    if request.method == "GET":
+        return JsonResponse(_draft_json(Draft.objects.filter(account=request.account).first()))
+    if request.method == "DELETE":
+        Draft.objects.filter(account=request.account).delete()
+        return JsonResponse({"draft": None})
+    if request.method != "PUT":
+        return _error("Method not allowed.", 405, "method")
+    data = _body(request)
+    if data is None or not isinstance(data.get("blueprint"), dict):
+        return _error('Send {"blueprint": {...}} as JSON (at most 256 KB).')
+    draft, _ = Draft.objects.update_or_create(
+        account=request.account,
+        defaults={"blueprint": data["blueprint"], "updated_at": timezone.now()},
+    )
+    return JsonResponse(_draft_json(draft))
 
 # -- GitHub ----------------------------------------------------------------------------
 
