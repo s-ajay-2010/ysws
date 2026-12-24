@@ -1,0 +1,39 @@
+{
+  "name": "ysws-backend-ts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A You Ship, We Ship program backend in TypeScript (Hono, Drizzle, Postgres).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "migrate": "node dist/migrate.js",
+    "migrate:dev": "tsx src/migrate.ts",
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "cli": "node dist/cli.js",
+    "start:prod": "node dist/migrate.js && node dist/main.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.2.0",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.5",
+    "jose": "6.3.1",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
