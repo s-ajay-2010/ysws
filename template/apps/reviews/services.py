@@ -8,6 +8,7 @@ project state change and, on approval, one currency credit.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -230,7 +231,7 @@ def submit_project(project: Project, *, actor=None, request=None) -> ShipResult:
 def _approved_minutes(payload: dict[str, Any]) -> int:
     review = payload.get("review")
     value = review.get("approved_minutes") if isinstance(review, dict) else None
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         return 0
     return max(0, min(int(value), MAX_APPROVED_MINUTES))
 
@@ -263,17 +264,22 @@ def apply_ari_event(payload: dict[str, Any], *, delivery_id: str) -> ApplyResult
             )
             return ApplyResult(handled=False, reason="unknown_review", project_id=project.pk)
 
-        ari_id = str(payload.get("id") or "")
-        if ari_id and review.ari_id and ari_id != review.ari_id:
-            # A decision for an older submission arriving after a resubmission.
-            return ApplyResult(handled=False, reason="stale_submission", project_id=project.pk)
-        if ari_id and not review.ari_id:
-            review.ari_id = ari_id
-
         status = DECISION_EVENTS.get(event)
         if status is None:
             logger.info("ari webhook event ignored", extra={"event": event, "project": project.pk})
             return ApplyResult(handled=False, reason="ignored_event", project_id=project.pk)
+
+        if settings.YSWS.own_reviews or not review.ari_id:
+            # Our own reviewers decide this submission; Ari never had it.
+            logger.warning(
+                "ari decision for a submission Ari does not hold; ignored",
+                extra={"project": project.pk, "event": event},
+            )
+            return ApplyResult(handled=False, reason="not_an_ari_review", project_id=project.pk)
+        if str(payload.get("id") or "") != review.ari_id:
+            # A decision for an older submission arriving after a resubmission,
+            # or one that does not say which submission it decides.
+            return ApplyResult(handled=False, reason="stale_submission", project_id=project.pk)
 
         if project.state != ProjectState.IN_REVIEW:
             # Decisions only apply to a project waiting on the reviewers. A late
@@ -291,6 +297,9 @@ def apply_ari_event(payload: dict[str, Any], *, delivery_id: str) -> ApplyResult
         review.decided_at = timezone.now()
         if status is ReviewStatus.APPROVED:
             seconds = _approved_minutes(payload) * 60
+            if project.total_seconds is not None:
+                # Never pay for more time than the project logged.
+                seconds = min(seconds, max(0, project.total_seconds))
             review.approved_seconds = seconds
             _transition(project, "approve")
             ledger.credit_ship(user=project.user, project=project, seconds=seconds)

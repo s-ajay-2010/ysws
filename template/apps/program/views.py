@@ -22,9 +22,10 @@ from django.db.models import Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -42,7 +43,14 @@ class CanSetup(BasePermission):
     message = "Only organizers can change the program setup."
 
     def has_permission(self, request, view) -> bool:
-        return services.can_edit(request)
+        if not services.can_edit(request):
+            return False
+        if request.method not in SAFE_METHODS and not request.user.is_authenticated:
+            # DRF checks CSRF only for signed-in sessions. A setup-code unlock
+            # is session-only too, so its writes need the same check, or any
+            # same-site page could post forms into this console.
+            SessionAuthentication().enforce_csrf(request)
+        return True
 
 
 class _UnlockThrottle(ScopedRateThrottle):

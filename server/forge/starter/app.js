@@ -45,9 +45,9 @@
   function rulesList() {
     const r = session.rules;
     const items = [];
-    if (r.lang_required.length && r.lang_min_ratio > 0) items.push(`At least ${Math.round(r.lang_min_ratio * 100)}% of your code is ${r.lang_required.join(" or ")}.`);
-    if (r.lang_capped.length && r.lang_capped_max_ratio < 1) items.push(`At most ${Math.round(r.lang_capped_max_ratio * 100)}% ${r.lang_capped.join(" / ")}.`);
-    if (r.min_source_files > 0) items.push(`At least ${r.min_source_files} ${r.source_extensions.join(" / ")} files.`);
+    if (r.lang_required.length && r.lang_min_ratio > 0) items.push(`At least ${Math.round(r.lang_min_ratio * 100)}% of your code is ${esc(r.lang_required.join(" or "))}.`);
+    if (r.lang_capped.length && r.lang_capped_max_ratio < 1) items.push(`At most ${Math.round(r.lang_capped_max_ratio * 100)}% ${esc(r.lang_capped.join(" / "))}.`);
+    if (r.min_source_files > 0) items.push(`At least ${r.min_source_files} ${esc(r.source_extensions.join(" / "))} files.`);
     if (r.min_ship_hours > 0) items.push(`At least ${r.min_ship_hours} hours in Hackatime.`);
     if (r.require_verification) items.push("Your Hack Club account is verified.");
     items.push(`Approved hours pay ${r.currency_per_hour} ${esc(session.program.currency_symbol)} each${r.max_hours_per_project ? `, up to ${r.max_hours_per_project} hours a project` : ""}.`);

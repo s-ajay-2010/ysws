@@ -42,6 +42,14 @@ class SetupInvalid(Exception):
 # -- cleaning one value -----------------------------------------------------------
 
 
+def _no_control_chars(text: str) -> str:
+    # Setup values are single-line; a newline would let one value write extra
+    # lines (such as SECRET_KEY=...) into the exported .env.
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        raise ValueError("can't contain line breaks or control characters")
+    return text
+
+
 def _clean_list(value: Any) -> list[str]:
     if isinstance(value, str):
         value = value.split(",")
@@ -49,7 +57,7 @@ def _clean_list(value: Any) -> list[str]:
         raise ValueError("must be a list")
     out: list[str] = []
     for item in value:
-        text = str(item).strip()
+        text = _no_control_chars(str(item).strip())
         if text and text not in out:
             if len(text) > 100:
                 raise ValueError(f"{text[:20]}... is too long")
@@ -110,7 +118,7 @@ def clean_value(field: conf.Field, value: Any) -> Any:
 
     if not isinstance(value, str):
         raise ValueError("must be text")
-    text = value.strip()
+    text = _no_control_chars(value.strip())
     if not text:
         raise ValueError("can't be empty (clear it instead)")
     if len(text) > (field.max_length if not field.secret else 4096):
@@ -418,11 +426,25 @@ def checklist() -> list[dict]:
     ]
 
 
+def _one_line(text: str) -> str:
+    return "".join(c if c.isprintable() else " " for c in str(text))
+
+
+def _env_quote(text: str) -> str:
+    """Quote a value so it stays on its own line, whatever it contains."""
+    if not any(c in text for c in " #'\"\\") and text.isprintable():
+        return text
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    escaped = escaped.replace("\n", "\\n").replace("\r", "\\r")
+    return '"' + _one_line(escaped) + '"'
+
+
 def env_export() -> str:
     """The effective config as a ``.env``; credentials are named, never written."""
     snap = conf.snapshot()
     lines = [
-        f"# {live.PROGRAM.name}: exported from setup on {timezone.now():%Y-%m-%d %H:%M} UTC",
+        f"# {_one_line(live.PROGRAM.name)}: exported from setup"
+        f" on {timezone.now():%Y-%m-%d %H:%M} UTC",
         "# Credentials are not exported; fill them in from your secret store.",
     ]
     for section_key, label in SECTIONS:
@@ -447,9 +469,7 @@ def env_export() -> str:
                 text = "true" if value else "false"
             else:
                 text = str(value)
-            if any(c in text for c in " #'\""):
-                text = '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
-            lines.append(f"{f.env}={text}")
+            lines.append(f"{f.env}={_env_quote(text)}")
     if snap.values.get("site_url"):
         lines += [
             "",

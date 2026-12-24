@@ -86,12 +86,15 @@ def test_other_accounts_are_hidden_on_read_and_denied_on_write(make_user):
     )
 
 
-def test_reviewers_can_read_but_not_write_other_accounts(make_user):
+def test_reviewers_cannot_read_or_write_other_accounts(make_user):
+    # Emails and Slack IDs of other accounts are for admins; reviewers see
+    # makers only through the NDA-gated review API.
     reviewer = make_user(is_reviewer=True)
     bob = make_user()
     api = _api(reviewer)
 
-    assert api.get(f"/api/v1/users/{bob.pk}").status_code == 200
+    assert api.get(f"/api/v1/users/{bob.pk}").status_code == 404
+    assert api.get("/api/v1/users").status_code == 403
     assert (
         api.patch(f"/api/v1/users/{bob.pk}", {"display_name": "x"}, format="json").status_code
         == 403
@@ -110,13 +113,15 @@ def test_admins_can_read_and_edit_other_accounts(make_user):
     assert bob.display_name == "Bobby"
 
 
-def test_user_list_is_reviewer_only(make_user):
+def test_user_list_is_admin_only(make_user):
     alice = make_user()
     reviewer = make_user(is_reviewer=True)
+    admin = make_user(role="admin")
 
     assert _api(alice).get("/api/v1/users").status_code == 403
+    assert _api(reviewer).get("/api/v1/users").status_code == 403
 
-    response = _api(reviewer).get("/api/v1/users")
+    response = _api(admin).get("/api/v1/users")
     assert response.status_code == 200
     assert "results" in response.json()
 
