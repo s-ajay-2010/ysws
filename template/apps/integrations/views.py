@@ -31,6 +31,8 @@ def slack_events(request: HttpRequest) -> HttpResponse:
         payload = json.loads(request.body or b"{}")
     except ValueError:
         return JsonResponse({"detail": "Invalid JSON.", "code": "invalid_json"}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"detail": "Invalid JSON.", "code": "invalid_json"}, status=400)
 
     # URL verification challenge.
     if payload.get("type") == "url_verification":

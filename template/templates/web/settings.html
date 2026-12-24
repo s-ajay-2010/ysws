@@ -34,14 +34,14 @@
 
 <section class="rv">
 <h2>Hackatime</h2>
-{% if hackatime %}<dl>
+{% if hackatime.has_token %}<dl>
 <dt>Status</dt><dd>Connected</dd>
 <dt>Hackatime ID</dt><dd>{{ hackatime.hackatime_user_id|default:"-" }}</dd>
 {% if hackatime.github_username %}<dt>GitHub</dt><dd>{{ hackatime.github_username }}</dd>{% endif %}
 <dt>Linked on</dt><dd>{{ hackatime.created_at|date:"j M Y" }}</dd>
 </dl>{% else %}<p class="st-none">Not connected yet.</p>{% endif %}
-{% if hackatime_configured %}<a class="st-btn" href="{{ hackatime_connect_url }}">{% if hackatime %}Reconnect{% else %}Connect{% endif %} Hackatime</a>
-{% else %}<span class="st-btn off" aria-disabled="true">{% if hackatime %}Reconnect{% else %}Connect{% endif %} Hackatime</span>
+{% if hackatime_configured %}<a class="st-btn" href="{{ hackatime_connect_url }}">{% if hackatime.has_token %}Reconnect{% else %}Connect{% endif %} Hackatime</a>
+{% else %}<span class="st-btn off" aria-disabled="true">{% if hackatime.has_token %}Reconnect{% else %}Connect{% endif %} Hackatime</span>
 <small class="st-note">Hackatime sign-in isn't set up on this server yet.</small>{% endif %}
 </section>
 </div></main>

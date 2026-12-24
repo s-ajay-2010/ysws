@@ -77,3 +77,22 @@ def has_signed(user) -> bool:
         if _lookup(info) == "signed":
             return True
     return False
+
+
+def reviewer_cleared(user) -> bool:
+    """May this reviewer see participant data beyond the review pipeline?
+
+    True for admins, and for reviewers when the program doesn't require the NDA
+    or they have signed it. Fails closed: if the NDA service can't answer, the
+    reviewer is not cleared.
+    """
+    if getattr(user, "is_admin_role", False):
+        return True
+    if not getattr(user, "can_review", False):
+        return False
+    if not settings.YSWS.reviews.require_nda:
+        return True
+    try:
+        return has_signed(user)
+    except NdaUnavailable:
+        return False

@@ -27,6 +27,13 @@ class HackatimeAccount(models.Model):
 
     class Meta:
         verbose_name = "hackatime account"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["hackatime_user_id"],
+                condition=~models.Q(hackatime_user_id=""),
+                name="hackatime_identity_linked_once",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"hackatime:{self.hackatime_user_id or self.user_id}"

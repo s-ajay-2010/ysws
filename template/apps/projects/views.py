@@ -23,6 +23,7 @@ from apps.projects import services
 from apps.projects.models import Project
 from apps.projects.permissions import IsProjectOwner, IsProjectOwnerOrReviewer
 from apps.projects.serializers import ProjectSerializer
+from apps.reviewing.nda import reviewer_cleared
 from apps.reviews.ari import AriError
 from apps.reviews.serializers import ReviewSerializer
 from apps.reviews.services import ReviewError, submit_project
@@ -80,9 +81,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated(), IsActiveUser(), IsProjectOwnerOrReviewer()]
 
     def get_queryset(self):
+        # Everyone's projects only for admins, and for reviewers who are cleared
+        # to see participant data (signed NDA when the program requires one).
         queryset = Project.objects.select_related("user")
         user = self.request.user
-        return queryset if user.can_review else queryset.filter(user=user)
+        return queryset if reviewer_cleared(user) else queryset.filter(user=user)
 
     def get_object(self):
         """Writes answer 403 for someone else's project; reads hide it as 404."""

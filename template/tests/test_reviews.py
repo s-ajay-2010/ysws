@@ -221,7 +221,7 @@ def test_a_pending_project_cannot_be_shipped_twice(ari, github, respx_mock, make
 
 def test_approved_webhook_records_time_in_the_ledger(ari, make_user):
     user = make_user(slack_id="U123")
-    project = _project(user)
+    project = _project(user, total_seconds=6 * 3600)
     review = _in_review(project)
 
     response = _post_webhook(_decision(project, "review.approved", minutes=300))

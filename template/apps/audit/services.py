@@ -43,6 +43,7 @@ ACCOUNT_UNBANNED = "account.unbanned"
 HACKATIME_CONNECTED = "hackatime.connected"
 HACKATIME_DISCONNECTED = "hackatime.disconnected"
 HACKATIME_CONNECTION_FAILED = "hackatime.connection_failed"
+HACKATIME_RELEASED = "hackatime.released"
 # Reviews
 REVIEW_SUBMITTED = "review.submitted"
 REVIEW_DECIDED = "review.decided"

@@ -162,3 +162,32 @@ def test_the_check_fails_closed_when_the_service_is_down(nda, make_user):
 def test_no_check_unless_the_program_asks_for_it(own, people, respx_mock):  # noqa: F811
     assert _api(people["first"]).get("/api/v1/review/queue").status_code == 200
     assert not respx_mock.calls
+
+
+def test_unsigned_reviewers_cannot_read_people_or_projects(nda, people, make_user):  # noqa: F811
+    # The NDA gate covers every reviewer-wide read, not only the review API:
+    # an unsigned reviewer can't list accounts (emails, Slack IDs) or see
+    # other participants' projects.
+    _status(nda, people["first"].email, status="not_signed")
+    maker = people["maker"]
+    project = _project(maker)
+    api = _api(people["first"])
+    assert api.get("/api/v1/review/queue").status_code == 403
+    assert api.get("/api/v1/users").status_code == 403
+    assert api.get(f"/api/v1/users/{maker.pk}").status_code == 404
+    assert api.get("/api/v1/projects/").json()["results"] == []
+    assert api.get(f"/api/v1/projects/{project.pk}/").status_code == 404
+
+
+def test_signed_reviewers_see_projects_but_not_the_people_directory(nda, people):  # noqa: F811
+    _status(nda, people["first"].email)
+    project = _project(people["maker"])
+    api = _api(people["first"])
+    assert project.pk in [p["id"] for p in api.get("/api/v1/projects/").json()["results"]]
+    assert api.get("/api/v1/users").status_code == 403
+
+
+def test_reviewers_are_not_cleared_while_the_nda_service_is_down(nda, people):  # noqa: F811
+    _status(nda, people["first"].email, status_code=503)
+    project = _project(people["maker"])
+    assert _api(people["first"]).get(f"/api/v1/projects/{project.pk}/").status_code == 404

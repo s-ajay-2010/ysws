@@ -30,7 +30,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import oauth
 from apps.accounts.models import User, UserRole
-from apps.accounts.permissions import IsActiveUser, IsAdminRole, IsReviewer, IsSelfOrAdmin
+from apps.accounts.permissions import IsActiveUser, IsAdminRole, IsSelfOrAdmin
 from apps.accounts.roles import (
     CannotChangeOwnRole,
     TooFewReviewers,
@@ -288,8 +288,10 @@ class UserDetailView(RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated, IsActiveUser]
 
     def get_queryset(self):
+        # Other accounts (with their email and Slack ID) are for admins only;
+        # reviewers see makers through the NDA-gated review API instead.
         user = self.request.user
-        if getattr(user, "can_review", False):
+        if getattr(user, "is_admin_role", False):
             return User.objects.all()
         return User.objects.filter(pk=user.pk)
 
@@ -318,10 +320,10 @@ class UserDetailView(RetrieveUpdateAPIView):
 
 
 class UserListView(ListAPIView):
-    """Reviewer/admin directory, cursor paginated."""
+    """Admin directory (emails and Slack IDs of every account), cursor paginated."""
 
     serializer_class = UserSerializer
-    permission_classes = [IsReviewer]
+    permission_classes = [IsAuthenticated, IsActiveUser, IsAdminRole]
     throttle_classes = [ScopedRateThrottle]
     rate_limit_scope = "user_list"
 
