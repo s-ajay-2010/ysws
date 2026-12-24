@@ -165,3 +165,11 @@ export function forgetLocalDraft() {
 export function reviewStageCount(stages: StageEntry[]): number {
   return stages.filter((st) => (typeof st === 'string' ? st !== 'fraud' : st.kind === 'review')).length
 }
+
+/** Languages a backend can be generated in. Only ready ones can be picked. */
+export const BACKENDS = [
+  { key: 'django', name: 'Python', framework: 'Django', ready: true, text: 'The full backend: everything in the steps, tested, with an admin panel.' },
+  { key: 'typescript', name: 'TypeScript', framework: 'Node', ready: false, text: 'Being built now: the same API for teams who live in JavaScript.' },
+  { key: 'rails', name: 'Ruby', framework: 'Rails', ready: false, text: 'Being built now: the same API on Rails.' },
+] as const
+export type BackendKey = (typeof BACKENDS)[number]['key']

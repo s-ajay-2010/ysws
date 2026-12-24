@@ -135,8 +135,29 @@
   --color-sky-900: oklch(94% 0.03 240);
 }
 
+/* Phantom Sans: Hack Club's own typeface, from its asset CDN. */
+@font-face {
+  font-family: 'Phantom Sans';
+  src: url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Phantom Sans';
+  src: url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Phantom Sans';
+  src: url('https://assets.hackclub.com/fonts/Phantom_Sans_0.7/Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Phantom Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 html {
@@ -216,7 +237,9 @@ html {
 }
 
 body {
-  font-feature-settings: 'cv11', 'ss01';
+  /* Two weights only: 500 reads as regular, 600 as bold, nothing faked. */
+  font-synthesis-weight: none;
+  line-height: 1.55;
 }
 /* Everything clickable shows the hand (Tailwind 4 leaves buttons on the arrow). */
 button:not(:disabled),
@@ -395,6 +418,62 @@ a.rounded-full:active {
 .tour-arrow-top {
   --nudge: 0 3px;
   box-shadow: 1px 1px 0 var(--hairline);
+}
+
+/* ---------------------------------------------------------------------------
+   The shipping label (label.tsx): a sticker on the page, a perforated postage
+   stamp, a rubber-stamp postmark and a tear line above the stub.
+   --------------------------------------------------------------------------- */
+.parcel-label {
+  box-shadow: var(--shadow-raised), 0 18px 40px -28px rgb(0 0 0 / 0.35);
+}
+.stamp {
+  --perf: 5px;
+  width: 5.75rem;
+  padding: 0.85rem 0.5rem 0.75rem;
+  background: var(--color-accent-600);
+  color: #fff;
+  /* Perforations: a row of bites along every edge. */
+  -webkit-mask:
+    radial-gradient(circle at center, transparent 2.6px, #000 3px) 0 0 / var(--perf) var(--perf) round,
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--perf)) calc(100% - 2 * var(--perf)) no-repeat;
+  mask:
+    radial-gradient(circle at center, transparent 2.6px, #000 3px) 0 0 / var(--perf) var(--perf) round,
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--perf)) calc(100% - 2 * var(--perf)) no-repeat;
+  rotate: 2deg;
+}
+.postmark {
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  height: 6.5rem;
+  border: 3px double var(--color-accent-600);
+  border-radius: 9999px;
+  color: var(--color-accent-600);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.1;
+  text-align: center;
+  rotate: -14deg;
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-surface) 88%, transparent);
+  animation: stamp-down var(--spring-pop-duration) var(--spring-pop) both;
+}
+.postmark span {
+  max-width: 5rem;
+}
+/* Stamping it: down onto the label, once, when it becomes ready. */
+@keyframes stamp-down {
+  from {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+.tear-line {
+  background-image: radial-gradient(circle, var(--color-stone-300) 1.2px, transparent 1.6px);
+  background-size: 9px 3px;
+  background-repeat: repeat-x;
+  background-position: 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

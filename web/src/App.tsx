@@ -6,8 +6,10 @@ import { Landing } from './landing'
 import { Tour, hasToured, type TourStop } from './tour'
 import { SitePreview } from './preview'
 import { ApiError, createRepo, downloadZip, getGeneration, githubLogout, githubMe, loadConfig, validate, type Config, type Created, type GitHubMe, type Validation } from './api'
-import { slugify, stageLabel, withDefaults, type Blueprint } from './blueprint'
+import { BACKENDS, slugify, withDefaults, type BackendKey, type Blueprint } from './blueprint'
+import { ShippingLabel } from './label'
 import { useDraft } from './drafts'
+import type { Preset } from './presets'
 import { STEPS, type Update } from './steps'
 import { Button, Card, ConfirmDialog, Field, GithubMark as Github, StepHeader, Text, Toggle, inputClass } from './ui'
 
@@ -49,63 +51,48 @@ function problem(error: string) {
   return { text: text.charAt(0).toUpperCase() + text.slice(1), step }
 }
 
-function Preview({ bp, validation, pending, onOpenSite, onGo }: { bp: Blueprint; validation: Validation | null; pending: boolean; onOpenSite: () => void; onGo: (step: number) => void }) {
+function Preview({ bp, validation, pending, language, onOpenSite, onGo }: { bp: Blueprint; validation: Validation | null; pending: boolean; language: string; onOpenSite: () => void; onGo: (step: number) => void }) {
   const [showJson, setShowJson] = useState(false)
-  const m = bp.multipliers
-  const own = bp.reviews.mode !== 'ari'
-  const multipliers = bp.payouts.blocks.map((b) =>
-    b.type === 'quality' ? `quality ×${m.quality.min}–${m.quality.max}`
-    : b.type === 'first_ship' ? `first ship ×${m.first_ship.multiplier}`
-    : b.type === 'streak' ? `streak up to ×${m.streak.max}`
-    : b.type === 'events' ? `${bp.events.length} event${bp.events.length === 1 ? '' : 's'}`
-    : b.type === 'bonus' ? `+${b.amount} ${b.label}`
-    : b.type === 'cap' ? `cap ${b.max}` : '',
-  )
+  const errors = validation && !validation.ok ? validation.errors : []
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl bg-surface p-5 surface-raised" data-tour="summary">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Your backend</p>
-          {pending ? (
-            <Loader2 className="size-4 animate-spin text-stone-400" />
-          ) : validation?.ok ? (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-700"><span className="size-1.5 rounded-full bg-emerald-500" /> Ready to create</span>
-          ) : validation ? (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-700"><span className="size-1.5 rounded-full bg-amber-500" /> {validation.errors.length} to fix</span>
-          ) : null}
-        </div>
-        <p className="mt-3 text-xl font-semibold tracking-tight">{bp.program.name || 'Unnamed program'}</p>
-        <p className="font-mono text-xs text-stone-500">{bp.program.slug || slugify(bp.program.name)}-backend</p>
-        <dl className="mt-4 space-y-2 text-sm">
-          <Row label="Pays">{bp.currency.per_hour} {bp.currency.symbol} / hour{bp.currency.max_hours ? `, ≤ ${bp.currency.max_hours} h` : ''}</Row>
-          <Row label="Payout">{multipliers.length ? multipliers.join(' → ') : 'hours × rate'}</Row>
-          {bp.ship_fields.length > 0 && <Row label="Ship form">{bp.ship_fields.map((f) => f.label).join(' · ')}</Row>}
-          <Row label="Reviews">{bp.reviews.mode === 'ari' ? 'Ari' : (bp.reviews.mode === 'other' ? `${bp.reviews.platform?.platform_name ?? 'another platform'} (plan) · until then ` : '') + bp.reviews.stages.map(stageLabel).join(' → ')}</Row>
-          {own && <Row label="Reviewer pay">{bp.reviewer_pay.enabled ? `${bp.reviewer_pay.per_review} ${bp.currency.symbol} / review` : 'off'}</Row>}
-          <Row label="Site">{bp.frontend.enabled ? 'starter site at /app/' : 'bring your own'}</Row>
-          <Row label="Extras">{[bp.modules.shop && 'shop', bp.modules.slack && 'Slack', bp.modules.airtable && 'Airtable', bp.signin.require_verification && 'verified only'].filter(Boolean).join(' · ') || 'none'}</Row>
-        </dl>
-        {validation && !validation.ok && (
-          <ul className="pop-in mt-4 space-y-1 border-t border-stone-200/70 pt-3">
-            {validation.errors.map((e) => {
-              const { text, step } = problem(e)
-              return (
-                <li key={e}>
-                  <button
-                    type="button"
-                    disabled={step < 0}
-                    onClick={() => onGo(step)}
-                    className="group flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-stone-100 disabled:cursor-default disabled:hover:bg-transparent"
-                  >
-                    <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
-                    <span className="min-w-0 flex-1">{text}</span>
-                    {step >= 0 && <span className="shrink-0 text-xs text-stone-400 group-hover:text-stone-700">{STEPS[step].label} →</span>}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+      <div data-tour="summary">
+        <ShippingLabel
+          bp={bp}
+          language={language}
+          ready={!pending && Boolean(validation?.ok)}
+          status={
+            pending ? (
+              <span className="flex items-center gap-1"><Loader2 className="size-3 animate-spin" /> Checking</span>
+            ) : errors.length ? (
+              <span className="font-bold text-amber-700">{errors.length} to fix before it ships</span>
+            ) : validation?.ok ? (
+              <span className="text-emerald-700">Ready to create</span>
+            ) : null
+          }
+        >
+          {errors.length > 0 ? (
+            <ul className="pop-in -mx-2 space-y-0.5">
+              {errors.map((e) => {
+                const { text, step } = problem(e)
+                return (
+                  <li key={e}>
+                    <button
+                      type="button"
+                      disabled={step < 0}
+                      onClick={() => onGo(step)}
+                      className="group flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-stone-100 disabled:cursor-default disabled:hover:bg-transparent"
+                    >
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                      <span className="min-w-0 flex-1">{text}</span>
+                      {step >= 0 && <span className="shrink-0 text-xs text-stone-500 group-hover:text-stone-900">Fix in {STEPS[step].label}</span>}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : undefined}
+        </ShippingLabel>
       </div>
       <details data-tour="details" className="group rounded-3xl bg-surface surface-raised [&::-webkit-details-marker]:hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-sm font-medium text-stone-600 hover:text-stone-900">
@@ -116,7 +103,7 @@ function Preview({ bp, validation, pending, onOpenSite, onGo }: { bp: Blueprint;
           {bp.frontend.enabled && <SitePreview bp={bp} compact onExpand={onOpenSite} />}
           {validation && (
             <div>
-              <p className="text-xs font-medium tracking-wider text-stone-500 uppercase">Endpoints ({validation.endpoints.length})</p>
+              <p className="text-sm font-bold text-stone-600">{validation.endpoints.length} endpoints</p>
               <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
                 {validation.endpoints.map((e) => (
                   <li key={e.method + e.path} className="flex gap-2 text-xs">
@@ -147,16 +134,7 @@ const TOUR: TourStop[] = [
   { target: 'account', title: 'You', text: 'Your backends, starting over, light or dark, and this tour again if you want it.' },
 ]
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-3">
-      <dt className="w-24 shrink-0 text-stone-500">{label}</dt>
-      <dd className="min-w-0 flex-1">{children}</dd>
-    </div>
-  )
-}
-
-function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config; validation: Validation | null }) {
+function CreateStep({ bp, config, validation, language, onLanguage }: { bp: Blueprint; config: Config; validation: Validation | null; language: BackendKey; onLanguage: (k: BackendKey) => void }) {
   const [me, setMe] = useState<GitHubMe | null>(null)
   const [owner, setOwner] = useState('')
   const slug = bp.program.slug || slugify(bp.program.name)
@@ -213,7 +191,39 @@ function CreateStep({ bp, config, validation }: { bp: Blueprint; config: Config;
         Connect GitHub and we’ll create a repository with your backend in it: your settings baked into ysws.json, a README
         with deploy steps, and CI. Or download it as a zip.
       </StepHeader>
-      {!ready && <p className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Fix the items in the summary on the right first.</p>}
+      {!ready && <p className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Fix the items on the label first. Each one links to its step.</p>}
+
+      <fieldset className="mb-6">
+        <legend className="mb-2 text-sm font-bold">Language</legend>
+        <div role="radiogroup" aria-label="Language" className="grid gap-2">
+          {BACKENDS.map((b) => {
+            const on = language === b.key
+            return (
+              <button
+                key={b.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={!b.ready}
+                onClick={() => onLanguage(b.key)}
+                className={`flex items-start gap-3 rounded-2xl p-4 text-left transition ${on ? 'bg-surface ring-2 ring-accent-600' : 'bg-surface surface-raised hover:bg-stone-100'} disabled:bg-stone-100 disabled:shadow-none`}
+              >
+                <span className={`mt-1 grid size-4 shrink-0 place-items-center rounded-full ring-2 ${on ? 'ring-accent-600' : 'ring-stone-300'}`}>
+                  {on && <span className="size-2 rounded-full bg-accent-600" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-bold">{b.name}</span>
+                    <span className="text-sm text-stone-500">{b.framework}</span>
+                    {!b.ready && <span className="ml-auto rounded-full bg-stone-200 px-2 text-xs text-stone-600">Soon</span>}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-stone-500">{b.text}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
 
       <Card className="mb-6">
         {!config.github_enabled ? (
@@ -283,8 +293,10 @@ export default function App() {
   const [step, setStep] = useState(0)
   const [view, setView] = useState<'home' | 'build' | 'history'>('home')
   const [touring, setTouring] = useState(false)
+  const [language, setLanguage] = useState<BackendKey>('django')
   // Set when an action would replace a named draft: 'new' (New backend) or 'reset' (Start over).
   const [confirming, setConfirming] = useState<null | 'new' | 'reset'>(null)
+  const [preset, setPreset] = useState<Preset | undefined>(undefined)
   const top = useRef<HTMLDivElement>(null)
 
   const reload = useCallback(() => {
@@ -316,9 +328,11 @@ export default function App() {
   }
 
 
-  const startBuilding = (fresh: boolean) => {
+  const startBuilding = (fresh: boolean, preset?: Preset) => {
     if (fresh && config) {
-      replace(structuredClone(config.defaults))
+      const next = structuredClone(config.defaults)
+      preset?.apply(next)
+      replace(next)
     }
     setView('build')
     setStep(0)
@@ -346,6 +360,15 @@ export default function App() {
     top.current?.scrollIntoView({ behavior: 'smooth' })
   }
   const Current = useMemo(() => (step < CREATE ? STEPS[step].Component : null), [step])
+  // How many validation errors each step owns, for the step list.
+  const fixes = useMemo(() => {
+    const counts = Array(CREATE + 1).fill(0) as number[]
+    for (const e of result && !result.ok ? result.errors : []) {
+      const at = problem(e).step
+      if (at >= 0) counts[at] += 1
+    }
+    return counts
+  }, [result])
 
   if (failed) return <div className="grid min-h-screen place-items-center text-stone-500">The builder’s server isn’t answering. Try again in a moment.</div>
   const spinner = <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>
@@ -392,7 +415,11 @@ export default function App() {
         <Home
           account={config.account}
           draftName={namedDraft ? bp.program.name : null}
-          onNew={() => (namedDraft ? setConfirming('new') : startBuilding(true))}
+          onNew={(p) => {
+            setPreset(p)
+            if (namedDraft) setConfirming('new')
+            else startBuilding(true, p)
+          }}
           onContinue={() => startBuilding(false)}
           onOpen={openGeneration}
           onAll={() => setView('history')}
@@ -415,17 +442,22 @@ export default function App() {
               aria-current={i === step ? 'step' : undefined}
               className={`relative flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium transition ${i === step ? 'text-stone-900' : 'text-stone-500 hover:bg-surface/60'}`}
             >
-              <span className={`grid size-6 place-items-center rounded-full text-xs ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-accent-600 text-white' : 'bg-stone-200 text-stone-500'}`}>
-                {i < step ? <Check className="size-3.5" /> : <Icon className="size-3.5" />}
+              <span className={`grid size-6 place-items-center rounded-full text-xs ${i === step ? 'bg-accent-600 text-white' : i < step && !fixes[i] ? 'bg-emerald-500 text-white' : 'bg-stone-200 text-stone-500'}`}>
+                {i < step && !fixes[i] ? <Check className="size-3.5" /> : <Icon className="size-3.5" />}
               </span>
-              {label}
+              <span className="flex-1">{label}</span>
+              {fixes[i] > 0 && (
+                <span className="rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800 tabular-nums" title={`${fixes[i]} to fix here`}>
+                  {fixes[i]}
+                </span>
+              )}
             </button>
           ))}
         </nav>
 
         <main className="min-w-0">
           <div key={step} className="swap-in" data-tour="form">
-            {Current ? <Current bp={bp} update={update} /> : <CreateStep bp={bp} config={config} validation={result} />}
+            {Current ? <Current bp={bp} update={update} /> : <CreateStep bp={bp} config={config} validation={result} language={language} onLanguage={setLanguage} />}
           </div>
           <div className="mt-8 flex justify-between">
             <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
@@ -440,7 +472,7 @@ export default function App() {
         </main>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <Preview bp={bp} validation={result} pending={pending} onOpenSite={() => go(STEPS.findIndex((st) => st.key === 'site'))} onGo={go} />
+          <Preview bp={bp} validation={result} pending={pending} language={BACKENDS.find((b) => b.key === language)!.framework} onOpenSite={() => go(STEPS.findIndex((st) => st.key === 'site'))} onGo={go} />
         </aside>
       </div>
       )}
@@ -452,7 +484,7 @@ export default function App() {
         onCancel={() => setConfirming(null)}
         onConfirm={() => {
           setConfirming(null)
-          startBuilding(true)
+          startBuilding(true, confirming === 'new' ? preset : undefined)
         }}
       >
         {namedDraft ? (
