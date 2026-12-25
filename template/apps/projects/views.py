@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import IsActiveUser
 from apps.common.images import check_image_upload
 from apps.common.pagination import DefaultCursorPagination
-from apps.common.ratelimit import ScopedRateThrottle
+from apps.common.ratelimit import ScopedRateThrottle, check_rate_limit
 from apps.hackatime import services as hackatime_services
 from apps.hackatime.client import HackatimeError
 from apps.projects import services
@@ -157,8 +157,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 {"detail": "Send names as a list of strings.", "code": "invalid"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if not check_rate_limit(request, "hackatime_sync").allowed:
+            return Response(
+                {"detail": "Too many Hackatime lookups; try again later.", "code": "rate_limited"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
         try:
-            available = {p.name for p in hackatime_services.list_projects(user=request.user)}
+            # The owner's own Hackatime projects, even when an admin acts for them.
+            available = {p.name for p in hackatime_services.list_projects(user=project.user)}
         except hackatime_services.NotLinked:
             return Response(
                 {"detail": "Connect Hackatime first.", "code": "hackatime_not_linked"},

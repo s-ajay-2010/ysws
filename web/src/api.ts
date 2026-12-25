@@ -37,7 +37,7 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   return (res.headers.get('content-type')?.includes('json') ? res.json() : res.blob()) as Promise<T>
 }
 
-export type Account = { name: string; email: string; slack_id: string; avatar_url: string }
+export type Account = { id: number; name: string; email: string; slack_id: string; avatar_url: string }
 export type NdaState = { required: boolean; signed: boolean | null; sign_url: string; unavailable?: boolean }
 export type Config = {
   account: Account | null
@@ -79,12 +79,15 @@ export const logout = () => request('/api/auth/logout', { method: 'POST' }).then
 })
 
 export type ServerDraft = { blueprint: Partial<Blueprint>; updated_at: string }
-export const getDraft = () => request<{ draft: ServerDraft | null }>('/api/draft').then((d) => d.draft)
+/** Every draft call names the account it is for; the server answers 401
+ *  account_changed (and the app reloads) if the browser is now someone else. */
+const draftUrl = (account: number) => `/api/draft?account=${account}`
+export const getDraft = (account: number) => request<{ draft: ServerDraft | null }>(draftUrl(account)).then((d) => d.draft)
 /** Saves on top of the server copy dated `base` (null: there is none). A 409
  *  ApiError carries the newer server copy in `body.draft`, to merge with. */
-export const putDraft = (blueprint: Blueprint, base: string | null, keepalive = false) =>
-  request<{ draft: { updated_at: string } }>('/api/draft', { method: 'PUT', json: { blueprint, base }, keepalive }).then((d) => d.draft)
-export const deleteDraft = () => request('/api/draft', { method: 'DELETE' })
+export const putDraft = (account: number, blueprint: Blueprint, base: string | null, keepalive = false) =>
+  request<{ draft: { updated_at: string } }>(draftUrl(account), { method: 'PUT', json: { blueprint, base }, keepalive }).then((d) => d.draft)
+export const deleteDraft = (account: number) => request(draftUrl(account), { method: 'DELETE' })
 export const listGenerations = () => request<{ generations: Generation[] }>('/api/generations')
 export const getGeneration = (id: number) => request<Generation & { blueprint: Blueprint }>(`/api/generations/${id}`)
 export const deleteGeneration = (id: number) => request(`/api/generations/${id}`, { method: 'DELETE' })

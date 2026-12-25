@@ -39,6 +39,9 @@ class Review(models.Model):
     flags = models.JSONField(default=list, blank=True)
     submitted_at = models.DateTimeField(default=timezone.now)
     decided_at = models.DateTimeField(null=True, blank=True)
+    # When this project was last rejected. Unlike decided_at, a resubmission
+    # never clears it, so the streak bonus can't forget a rejection.
+    last_rejected_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

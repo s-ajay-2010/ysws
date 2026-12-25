@@ -22,7 +22,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.permissions import IsReviewer
+from apps.accounts.permissions import IsReviewer, is_impersonating
 from apps.ledger.payouts import active_events
 from apps.reviewing import nda, services
 from apps.reviewing.models import ReviewPass
@@ -197,7 +197,7 @@ def panel_view(request):
     user = request.user
     if not user.is_authenticated:
         return HttpResponseRedirect("/api/v1/auth/login?" + urlencode({"next": "/review"}))
-    if not (user.can_access and user.can_review):
+    if not (user.can_access and user.can_review) or is_impersonating(request):
         return HttpResponseForbidden("Only reviewers can open the review panel.")
     if settings.YSWS.reviews.require_nda:
         try:

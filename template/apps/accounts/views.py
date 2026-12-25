@@ -418,7 +418,10 @@ class ImpersonateView(APIView):
             return Response(
                 {"detail": "Cannot impersonate yourself.", "code": "self_impersonation"}, status=400
             )
-        if target.is_admin_role or target.is_staff:
+        # Reviewers are refused too: while impersonating, the review pipeline
+        # would judge the admin as that reviewer, so an admin could review (and
+        # pay out) their own project under other people's names.
+        if target.is_admin_role or target.is_staff or target.can_review:
             return Response(
                 {
                     "detail": "Admins can only impersonate participants.",

@@ -133,6 +133,16 @@ class GitHubClient:
         except ValueError as exc:
             raise GitHubError("invalid_response", "GitHub returned invalid JSON.") from exc
 
+    def require_public(self, ref: RepoRef) -> None:
+        """Refuse a repository unless GitHub says it is public.
+
+        The operator's token may be able to read private repositories; a
+        participant naming one must learn nothing more than about a missing one.
+        """
+        data = self._get(f"/repos/{ref.slug}")
+        if not isinstance(data, dict) or data.get("private", True) is not False:
+            raise GitHubError("not_found", "Repository not found.", 404)
+
     def get_languages(self, ref: RepoRef) -> dict[str, int]:
         """Byte counts per language, as GitHub computes them."""
         data = self._get(f"/repos/{ref.slug}/languages")

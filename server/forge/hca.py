@@ -105,6 +105,9 @@ def _verify(id_token: str, nonce: str) -> dict:
         raise AuthError("issuer_mismatch", "The sign-in came from the wrong place.")
     if settings.HACKCLUB_CLIENT_ID not in audiences:
         raise AuthError("audience_mismatch", "The sign-in wasn't meant for this site.")
+    azp = claims.get("azp")
+    if (len(audiences) > 1 or azp is not None) and azp != settings.HACKCLUB_CLIENT_ID:
+        raise AuthError("audience_mismatch", "The sign-in wasn't meant for this site.")
     if not secrets.compare_digest(str(claims.get("nonce") or ""), nonce or "-"):
         raise AuthError("nonce_mismatch", "The sign-in didn't match this browser. Try again.")
     if int(claims.get("exp") or 0) + 60 < now:

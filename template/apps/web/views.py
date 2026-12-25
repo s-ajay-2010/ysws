@@ -196,10 +196,16 @@ def _fingerprint(project: Project) -> str:
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
-def _hackatime_projects(user) -> tuple[list[HackatimeProject], str]:
-    """The user's Hackatime projects since the cutoff, and a problem to show if any."""
+def _hackatime_projects(request) -> tuple[list[HackatimeProject], str]:
+    """The user's Hackatime projects since the cutoff, and a problem to show if any.
+
+    Counted against the same per-user ``hackatime_sync`` budget as the JSON
+    endpoint, so reloading the ship page can't call Hackatime without limit.
+    """
+    if not check_rate_limit(request, "hackatime_sync").allowed:
+        return [], "rate_limited"
     try:
-        return hackatime_services.list_projects(user=user), ""
+        return hackatime_services.list_projects(user=request.user), ""
     except hackatime_services.NotLinked:
         return [], "not_linked"
     except HackatimeError as exc:
@@ -275,7 +281,7 @@ def _ship_context(project: Project, step: str, **extra) -> dict:
 
 def _details_form(request, project, data=None):
     """The details form, with Hackatime choices fetched for this user."""
-    available, problem = _hackatime_projects(request.user)
+    available, problem = _hackatime_projects(request)
     seconds = {p.name: p.total_seconds for p in available}
     linked = list(project.hackatime_links.values_list("name", flat=True))
     taken = dict(
@@ -356,7 +362,7 @@ def ship_project(request: HttpRequest, project_id: int) -> HttpResponse:
         if request.session.get(_CHECKED_KEY.format(pk=project.pk)) != _fingerprint(project):
             messages.error(request, "Go through the submission checks first.")
             return redirect(_ship_url(project, STEP_CHECKS))
-        available, _ = _hackatime_projects(request.user)
+        available, _ = _hackatime_projects(request)
         seconds = {p.name: p.total_seconds for p in available}
         links = [
             {"name": n, "hours": seconds.get(n, 0) / 3600}

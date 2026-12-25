@@ -402,7 +402,12 @@ def _parse_reviewers(errors, value) -> tuple[str, ...] | None:
     if not isinstance(value, list):
         errors.append("reviews.reviewers: must be a list of Slack IDs or emails")
         return ()
+    if len(value) > 1000:
+        # Refuse oversized lists before any per-entry work.
+        errors.append("reviews.reviewers: at most 500")
+        return ()
     out: list[str] = []
+    seen: set[str] = set()
     for item in value:
         text = str(item).strip() if isinstance(item, str) else ""
         if _EMAIL.match(text):
@@ -410,7 +415,8 @@ def _parse_reviewers(errors, value) -> tuple[str, ...] | None:
         elif not SLACK_ID_RE.match(text):
             errors.append(f"reviews.reviewers: {str(item)[:60]!r} isn't a Slack ID or an email")
             continue
-        if text not in out:
+        if text not in seen:
+            seen.add(text)
             out.append(text)
     if len(out) > 500:
         errors.append("reviews.reviewers: at most 500")

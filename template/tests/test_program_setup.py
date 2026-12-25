@@ -173,7 +173,7 @@ def test_secrets_are_write_only_and_encrypted_at_rest(admin, settings):
     env = _api(admin).get("/api/v1/setup/env").content.decode()
     assert "s3cr3t-value" not in env
     assert "# HACKCLUB_CLIENT_SECRET=  (set)" in env
-    assert "HACKCLUB_CLIENT_ID=cid" in env
+    assert "HACKCLUB_CLIENT_ID='cid'" in env
 
 
 @pytest.mark.django_db

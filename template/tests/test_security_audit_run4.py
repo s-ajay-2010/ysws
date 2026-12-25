@@ -144,7 +144,7 @@ def test_env_export_keeps_each_value_on_one_line(db):
         out = services.env_export()
     lines = out.splitlines()
     assert not any(line.startswith(("SECRET_KEY=", "DEBUG=")) for line in lines)
-    assert any(line.endswith('"Bean\\"\\nSECRET_KEY=x\\rDEBUG=1"') for line in lines)
+    assert "PROGRAM_NAME='Bean\" SECRET_KEY=x DEBUG=1'" in lines
 
 
 # -- reviews: Ari decisions for submissions Ari does not hold ------------------

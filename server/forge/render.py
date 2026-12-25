@@ -22,6 +22,22 @@ SKIP_DIRS = {
     "media",
 }
 SKIP_FILES = {".env", "db.sqlite3", ".dev-sessions"}
+# Only these dotfiles ship; any other hidden file or folder (.env.local,
+# .env.production, .claude/, .git/ ...) is local state, never published.
+SHIPPED_DOTFILES = {".env.example", ".gitignore"}
+# Secrets and local databases, whatever they're called.
+SKIP_SUFFIXES = {
+    ".pyc",
+    ".pyo",
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".log",
+}
 
 GITIGNORE = """.venv/
 __pycache__/
@@ -86,7 +102,9 @@ def template_files() -> dict[str, bytes]:
         rel = path.relative_to(root)
         if any(part in SKIP_DIRS for part in rel.parts) or not path.is_file():
             continue
-        if path.name in SKIP_FILES or path.suffix in (".pyc", ".pyo"):
+        if path.name in SKIP_FILES or path.suffix.lower() in SKIP_SUFFIXES:
+            continue
+        if any(part.startswith(".") and part not in SHIPPED_DOTFILES for part in rel.parts):
             continue
         files[rel.as_posix()] = path.read_bytes()
     return files

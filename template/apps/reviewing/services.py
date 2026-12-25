@@ -248,6 +248,8 @@ def _clean_decision(review_pass: ReviewPass, data: dict) -> tuple[str, int | Non
             quality = Decimal(str(raw_quality)) if raw_quality not in (None, "") else None
         except InvalidOperation:
             raise PipelineError("invalid", "quality must be a number.", 400, "quality") from None
+        if quality is not None and not quality.is_finite():
+            raise PipelineError("invalid", "quality must be a number.", 400, "quality")
         if quality is not None and not (Decimal(str(q.min)) <= quality <= Decimal(str(q.max))):
             raise PipelineError(
                 "invalid", f"quality must be between {q.min:g} and {q.max:g}.", 400, "quality"
@@ -326,6 +328,8 @@ def _finish(
     review = Review.objects.select_for_update().get(project=project)
     review.status = status
     review.decided_at = now
+    if status == ReviewStatus.REJECTED:
+        review.last_rejected_at = now
     review.last_event = f"own.{status}"
     transition = {
         ReviewStatus.APPROVED: "approve",
