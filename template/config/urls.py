@@ -12,6 +12,16 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from apps.reviewing import views as reviewing_views
 from apps.web import api as spa_api
 
+
+def built_with_view(request):
+    from django.conf import settings
+    from django.http import Http404, JsonResponse
+
+    if not settings.BUILT_WITH:
+        raise Http404
+    return JsonResponse(settings.BUILT_WITH)
+
+
 urlpatterns = [
     path("", include("apps.web.urls")),
     # The React app (frontend/) and the two endpoints only it needs.
@@ -36,6 +46,7 @@ urlpatterns = [
     path("review", reviewing_views.panel_view, name="review-panel"),
     # Lightweight liveness probe for the platform / load balancer.
     path("healthz", lambda request: HttpResponse("ok", content_type="text/plain")),
+    path(".well-known/ysws-builder.json", built_with_view),
     path("api/v1/schema", SpectacularAPIView.as_view(), name="schema"),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema-slash"),
     # Interactive API reference. The site's own docs live at /docs (apps.web).

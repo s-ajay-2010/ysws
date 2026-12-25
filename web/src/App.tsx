@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, X, Download, ExternalLink, FileJson, GitBranch, Loader2, LogOut, PackageCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountMenu, HistoryPage, NdaScreen } from './account'
+import { AdminPage } from './admin'
 import { Home } from './home'
 import { Landing } from './landing'
 import { Tour, hasToured, type TourStop } from './tour'
@@ -291,7 +292,7 @@ export default function App() {
   const [failed, setFailed] = useState(false)
   const { bp, setBp, replace, synced, notice, clearNotice } = useDraft(config?.account ?? null, config?.defaults ?? null)
   const [step, setStep] = useState(0)
-  const [view, setView] = useState<'home' | 'build' | 'history'>('home')
+  const [view, setView] = useState<'home' | 'build' | 'history' | 'admin'>('home')
   const [touring, setTouring] = useState(false)
   const [language, setLanguage] = useState<BackendKey>('django')
   // Set when an action would replace a named draft: 'new' (New backend) or 'reset' (Start over).
@@ -405,6 +406,7 @@ export default function App() {
             }}
             onSignedOut={reload}
             onHistory={() => setView('history')}
+            onAdmin={() => setView('admin')}
             onStartOver={() => setConfirming('reset')}
           />
           </div>
@@ -424,6 +426,10 @@ export default function App() {
           onOpen={openGeneration}
           onAll={() => setView('history')}
         />
+      ) : view === 'admin' && config.account.is_admin ? (
+        <div className="swap-in mx-auto max-w-4xl px-4 py-8 sm:px-6">
+          <AdminPage />
+        </div>
       ) : view === 'history' ? (
         <div className="swap-in mx-auto max-w-4xl px-4 py-8 sm:px-6">
           <HistoryPage onOpen={openGeneration} />

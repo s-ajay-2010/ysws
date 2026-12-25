@@ -217,6 +217,11 @@ def readme(blueprint: dict, ysws: dict) -> str:
         "Everything above lives in [`ysws.json`](ysws.json). Edit it and restart to change",
         "it; anything in it can also be overridden by an environment variable.",
         "",
+        "Made with the YSWS Builder: [`ysws-builder.json`](ysws-builder.json) holds this",
+        "backend's build id, which it also sends as an `X-Built-With` response header and",
+        "serves at `/.well-known/ysws-builder.json`. It identifies the build only, so the",
+        "builder's team can recognise it; delete the file to turn the marker off.",
+        "",
         "## Run it locally",
         "",
         "```bash",
@@ -256,7 +261,16 @@ def readme(blueprint: dict, ysws: dict) -> str:
     return "\n".join(line for line in lines if line is not None) + "\n"
 
 
-def render(blueprint: dict, ysws: dict) -> dict[str, bytes]:
+def builder_marker(build_id: str) -> dict:
+    """What a generated backend says about where it came from."""
+    return {
+        "built_with": "YSWS Builder",
+        "builder": settings.BUILDER_PUBLIC_URL or "",
+        "build": build_id,
+    }
+
+
+def render(blueprint: dict, ysws: dict, *, build_id: str = "") -> dict[str, bytes]:
     files = template_files()
     original_readme = files.pop("README.md", b"")
     if original_readme:
@@ -265,6 +279,10 @@ def render(blueprint: dict, ysws: dict) -> dict[str, bytes]:
     files["ysws.json"] = (json.dumps(ysws, indent=2) + "\n").encode()
     files[".gitignore"] = GITIGNORE.encode()
     files[".github/workflows/ci.yml"] = CI.encode()
+    if build_id:
+        files["ysws-builder.json"] = (
+            json.dumps(builder_marker(build_id), indent=2) + "\n"
+        ).encode()
     platform = merged(blueprint)["reviews"].get("platform")
     if merged(blueprint)["reviews"].get("mode") == "other" and isinstance(platform, dict):
         files["review_platform.json"] = (json.dumps(platform, indent=2) + "\n").encode()

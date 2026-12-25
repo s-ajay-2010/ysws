@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, FileArchive, FileSignature, Compass, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, RotateCcw, Sun, Trash2, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ExternalLink, FileArchive, FileSignature, Compass, FolderGit2, Loader2, LogOut, Monitor, Moon, PencilRuler, RefreshCw, RotateCcw, Shield, Sun, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTheme } from './theme'
 import { deleteGeneration, listGenerations, logout, type Account, type Config, type Generation } from './api'
@@ -102,7 +102,7 @@ function MenuItem({ icon: Icon, onSelect, danger, children }: { icon: LucideIcon
 }
 
 /** The signed-in account: picture button with a dropdown. */
-export function AccountMenu({ account, onSignedOut, onHistory, onStartOver, onTour }: { account: Account; onSignedOut: () => void; onHistory: () => void; onStartOver?: () => void; onTour?: () => void }) {
+export function AccountMenu({ account, onSignedOut, onHistory, onStartOver, onTour, onAdmin }: { account: Account; onSignedOut: () => void; onHistory: () => void; onStartOver?: () => void; onTour?: () => void; onAdmin?: () => void }) {
   const [open, setOpenRaw] = useState(false)
   const [closing, setClosing] = useState(false)
   // Every entrance has an exit: closing plays the settle animation, then unmounts.
@@ -155,6 +155,7 @@ export function AccountMenu({ account, onSignedOut, onHistory, onStartOver, onTo
             </div>
           </div>
           <MenuItem icon={FolderGit2} onSelect={choose(onHistory)}>My backends</MenuItem>
+          {account.is_admin && onAdmin && <MenuItem icon={Shield} onSelect={choose(onAdmin)}>Admin</MenuItem>}
           {onTour && <MenuItem icon={Compass} onSelect={choose(onTour)}>Take the tour</MenuItem>}
           {onStartOver && <MenuItem icon={RotateCcw} onSelect={choose(onStartOver)}>Start over</MenuItem>}
           <div className="flex items-center justify-between px-4 py-2 text-sm">

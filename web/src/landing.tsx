@@ -28,7 +28,9 @@ function sample(defaults: Blueprint): Blueprint {
 }
 
 export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: () => void }) {
-  const failed = new URLSearchParams(window.location.search).get('signin') === 'failed'
+  const signin = new URLSearchParams(window.location.search).get('signin')
+  const failed = signin === 'failed'
+  const banned = signin === 'banned'
   const [busy, setBusy] = useState(false)
   const [hours, setHours] = useState(12)
   const signIn = config.signin_enabled ? '/api/auth/login' : undefined
@@ -63,6 +65,7 @@ export function Landing({ config, onSignedIn }: { config: Config; onSignedIn: ()
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:pt-20">
           <div>
             {failed && <p className="mb-6 inline-block rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">That sign-in didn’t work. Try again.</p>}
+            {banned && <p className="mb-6 inline-block rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">This account can’t use the builder. Contact the builder’s admins if you think that’s a mistake.</p>}
             <h1 className="max-w-[14ch] text-balance text-5xl leading-[1.02] font-bold sm:text-6xl">Set the rules. We pack the backend.</h1>
             <p className="mt-6 max-w-[56ch] text-lg text-stone-600">
               For Hack Club organizers running a You Ship, We Ship program. Choose how hours pay out, how ships get

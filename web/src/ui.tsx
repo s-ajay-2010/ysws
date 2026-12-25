@@ -229,13 +229,17 @@ export function ConfirmDialog({
   onCancel: () => void
 }) {
   const cancel = useRef<HTMLButtonElement>(null)
+  // The latest onCancel, so a re-render (typing in a field inside the dialog)
+  // doesn't re-run the effect and pull focus back to Cancel.
+  const onCancelRef = useRef(onCancel)
+  onCancelRef.current = onCancel
   useEffect(() => {
     if (!open) return
     cancel.current?.focus()
-    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onCancel()
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onCancelRef.current()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onCancel])
+  }, [open])
   if (!open) return null
   return createPortal(
     <div className="fixed inset-0 z-[110] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">

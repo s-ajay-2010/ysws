@@ -150,6 +150,11 @@ NDA_API_BASE = os.environ.get("NDA_API_BASE", "").rstrip("/")
 # Accept the endpoint's own URL too (…/api/v1/nda_status): keep only the base.
 NDA_API_BASE = NDA_API_BASE.removesuffix("/api/v1/nda_status").rstrip("/")
 BUILDER_REQUIRE_NDA = _bool("BUILDER_REQUIRE_NDA", True)
+
+# Builder admins: Hack Club Auth subject ids (the `sub` claim), comma separated.
+# They can see every account and what it built, and ban or unban accounts.
+# Keyed on the subject, never on email or Slack ID, which aren't proven.
+BUILDER_ADMINS = frozenset(_list("BUILDER_ADMINS"))
 NDA_SIGN_URL = os.environ.get("NDA_SIGN_URL", "")
 
 # Missing sign-in or NDA settings don't stop the boot: the site stays shut

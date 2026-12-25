@@ -20,6 +20,11 @@ urlpatterns = [
     path("api/github/me", views.github_me),
     path("api/github/logout", views.github_logout),
     path("api/github/create", views.github_create),
+    path("api/admin/accounts", views.admin_accounts_view),
+    path("api/admin/accounts/<int:pk>", views.admin_account_view),
+    path("api/admin/accounts/<int:pk>/ban", views.admin_ban_view),
+    path("api/admin/generations/<int:pk>", views.admin_generation_view),
+    path("api/admin/builds/<str:build_id>", views.admin_build_view),
     path("healthz", views.healthz),
     re_path(r"^(?!api/|static/)(?P<path>.*)$", views.app_view),
 ]

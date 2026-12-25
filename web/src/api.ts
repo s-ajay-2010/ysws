@@ -37,7 +37,7 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   return (res.headers.get('content-type')?.includes('json') ? res.json() : res.blob()) as Promise<T>
 }
 
-export type Account = { id: number; name: string; email: string; slack_id: string; avatar_url: string }
+export type Account = { id: number; name: string; email: string; slack_id: string; avatar_url: string; is_admin?: boolean }
 export type NdaState = { required: boolean; signed: boolean | null; sign_url: string; unavailable?: boolean }
 export type Config = {
   account: Account | null
@@ -58,6 +58,7 @@ export type Generation = {
   files: number
   created_at: string
   review_mode: string
+  build_id?: string
 }
 export type Endpoint = { method: string; path: string; what: string }
 export type Validation = { ok: boolean; errors: string[]; ysws: Record<string, unknown>; endpoints: Endpoint[]; slug: string }
@@ -111,3 +112,32 @@ export async function downloadZip(blueprint: Blueprint, slug: string) {
   a.click()
   URL.revokeObjectURL(url)
 }
+
+// -- builder admins -------------------------------------------------------------------
+
+export type AdminAccount = Account & {
+  hca_sub: string
+  verification_status: string
+  created_at: string
+  last_login_at: string
+  is_banned: boolean
+  banned_at: string | null
+  ban_reason: string
+  generations: number | null
+}
+export type AdminEvent = { action: string; by: string | null; detail: { reason?: string }; at: string }
+export type AdminAccountDetail = {
+  account: AdminAccount
+  generations: Generation[]
+  draft: { program_name: string; updated_at: string } | null
+  events: AdminEvent[]
+}
+export const adminAccounts = (q = '') =>
+  request<{ accounts: AdminAccount[] }>(`/api/admin/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}`).then((d) => d.accounts)
+export const adminAccount = (id: number) => request<AdminAccountDetail>(`/api/admin/accounts/${id}`)
+export const adminGeneration = (id: number) =>
+  request<Generation & { blueprint: Blueprint; ysws: unknown; account: Account }>(`/api/admin/generations/${id}`)
+export const adminBuild = (buildId: string) =>
+  request<Generation & { account: Account }>(`/api/admin/builds/${encodeURIComponent(buildId)}`)
+export const adminBan = (id: number, banned: boolean, reason = '') =>
+  request<{ account: AdminAccount }>(`/api/admin/accounts/${id}/ban`, { method: 'POST', json: { banned, reason } }).then((d) => d.account)

@@ -40,7 +40,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from forge import github, hca, nda, platform_docs
 from forge.blueprint import REPO_NAME_RE, merged, summary, to_ysws
-from forge.models import Account, AnalysisUse, Draft, Generation
+from forge.models import Account, AdminEvent, AnalysisUse, Draft, Generation
 from forge.render import as_zip, render
 
 logger = logging.getLogger(__name__)
@@ -96,7 +96,8 @@ def current_account(request) -> Account | None:
     account_id = request.session.get(SESSION_ACCOUNT)
     if not account_id:
         return None
-    return Account.objects.filter(pk=account_id).first()
+    # A banned account is signed out on its very next request.
+    return Account.objects.filter(pk=account_id, is_banned=False).first()
 
 
 def _nda_state(account: Account | None) -> dict:
@@ -147,6 +148,7 @@ def _account_json(account: Account | None) -> dict | None:
         "email": account.email,
         "slack_id": account.slack_id,
         "avatar_url": account.avatar_url,
+        "is_admin": account.is_admin,
     }
 
 
@@ -237,6 +239,9 @@ def auth_callback(request):
             "picture": hca.claim(claims, "picture")[:500],
         },
     )
+    if account.is_banned:
+        request.session.flush()
+        return HttpResponseRedirect(f"{settings.BUILDER_APP_URL}?signin=banned")
     _sign_in(request, account)
     return HttpResponseRedirect(f"{settings.BUILDER_APP_URL}?signin=ok")
 
@@ -260,10 +265,15 @@ def auth_logout(request):
     return JsonResponse({"account": None})
 
 
-def _record(request, *, kind, blueprint, ysws, files, repo=None) -> Generation:
+def _new_build_id() -> str:
+    return secrets.token_hex(8)
+
+
+def _record(request, *, kind, blueprint, ysws, files, build_id, repo=None) -> Generation:
     bp = merged(blueprint)
     return Generation.objects.create(
         account=request.account,
+        build_id=build_id,
         kind=kind,
         program_name=(bp["program"]["name"] or "YSWS")[:120],
         slug=summary(blueprint)["slug"],
@@ -286,6 +296,7 @@ def _generation_json(g: Generation, *, full: bool = False) -> dict:
         "files": g.files,
         "created_at": g.created_at.isoformat(),
         "review_mode": (g.ysws.get("reviews") or {}).get("mode", ""),
+        "build_id": g.build_id,
     }
     if full:
         data["blueprint"] = g.blueprint
@@ -331,8 +342,16 @@ def download_view(request):
     if error:
         return error
     slug = summary(blueprint)["slug"]
-    files = render(blueprint, ysws)
-    _record(request, kind=Generation.Kind.ZIP, blueprint=blueprint, ysws=ysws, files=len(files))
+    build_id = _new_build_id()
+    files = render(blueprint, ysws, build_id=build_id)
+    _record(
+        request,
+        kind=Generation.Kind.ZIP,
+        blueprint=blueprint,
+        ysws=ysws,
+        files=len(files),
+        build_id=build_id,
+    )
     response = HttpResponse(as_zip(files, f"{slug}-backend"), content_type="application/zip")
     response["Content-Disposition"] = f'attachment; filename="{slug}-backend.zip"'
     return response
@@ -500,7 +519,8 @@ def github_create(request):
                 "github_scope",
             )
         program = blueprint.get("program", {}).get("name") or "YSWS"
-        files = render(blueprint, ysws)
+        build_id = _new_build_id()
+        files = render(blueprint, ysws, build_id=build_id)
         created = client.create_repo(
             owner=owner,
             name=name,
@@ -534,6 +554,7 @@ def github_create(request):
         blueprint=blueprint,
         ysws=ysws,
         files=len(files),
+        build_id=build_id,
         repo=created,
     )
     return JsonResponse(
@@ -544,6 +565,148 @@ def github_create(request):
         },
         status=201,
     )
+
+
+# -- builder admins ----------------------------------------------------------------------
+
+
+def admin_required(view):
+    """A signed-in builder admin (BUILDER_ADMINS), past the same NDA gate as everyone."""
+
+    @account_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.account.is_admin:
+            return _error("Only builder admins can see this.", 403, "admin_required")
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+def _admin_account_json(a: Account) -> dict:
+    return {
+        **_account_json(a),
+        "hca_sub": a.hca_sub,
+        "verification_status": a.verification_status,
+        "created_at": a.created_at.isoformat(),
+        "last_login_at": a.last_login_at.isoformat(),
+        "is_banned": a.is_banned,
+        "banned_at": a.banned_at.isoformat() if a.banned_at else None,
+        "ban_reason": a.ban_reason,
+        "generations": getattr(a, "generation_count", None),
+    }
+
+
+@require_GET
+@admin_required
+def admin_accounts_view(request):
+    """Every account, newest sign-in first, with how many backends each has built."""
+    from django.db.models import Count, Q
+
+    q = request.GET.get("q", "").strip()[:100]
+    accounts = Account.objects.annotate(generation_count=Count("generations"))
+    if q:
+        accounts = accounts.filter(
+            Q(name__icontains=q) | Q(email__icontains=q) | Q(slack_id__iexact=q) | Q(hca_sub=q)
+        )
+    items = accounts.order_by("-last_login_at", "-id")[:500]
+    return JsonResponse({"accounts": [_admin_account_json(a) for a in items]})
+
+
+@require_GET
+@admin_required
+def admin_account_view(request, pk: int):
+    """One account, everything it has built, and its current draft's name."""
+    from django.db.models import Count
+
+    a = Account.objects.annotate(generation_count=Count("generations")).filter(pk=pk).first()
+    if a is None:
+        return _error("Not found.", 404, "not_found")
+    draft = Draft.objects.filter(account=a).first()
+    return JsonResponse(
+        {
+            "account": _admin_account_json(a),
+            "generations": [_generation_json(g) for g in a.generations.all()[:500]],
+            "draft": (
+                {
+                    "program_name": str(
+                        ((draft.blueprint or {}).get("program") or {}).get("name") or ""
+                    ),
+                    "updated_at": draft.updated_at.isoformat(),
+                }
+                if draft
+                else None
+            ),
+            "events": [
+                {
+                    "action": e.action,
+                    "by": e.actor.name if e.actor else None,
+                    "detail": e.detail,
+                    "at": e.created_at.isoformat(),
+                }
+                for e in a.admin_events.select_related("actor")[:50]
+            ],
+        }
+    )
+
+
+@require_GET
+@admin_required
+def admin_generation_view(request, pk: int):
+    """Any account's generated backend, with its blueprint and ysws.json."""
+    g = Generation.objects.select_related("account").filter(pk=pk).first()
+    if g is None:
+        return _error("Not found.", 404, "not_found")
+    return JsonResponse(
+        {**_generation_json(g, full=True), "ysws": g.ysws, "account": _account_json(g.account)}
+    )
+
+
+@require_GET
+@admin_required
+def admin_build_view(request, build_id: str):
+    """Look up a running backend's build id (its X-Built-With header)."""
+    g = Generation.objects.select_related("account").filter(build_id=build_id[:32]).first()
+    if not build_id or g is None:
+        return _error("No backend was built with that id.", 404, "not_found")
+    return JsonResponse({**_generation_json(g), "account": _account_json(g.account)})
+
+
+@require_POST
+@admin_required
+def admin_ban_view(request, pk: int):
+    """Ban or unban an account: ``{"banned": true, "reason": "..."}``."""
+    data = _body(request)
+    if data is None or not isinstance(data.get("banned"), bool):
+        return _error('Send {"banned": true|false, "reason": "..."}.')
+    reason = str(data.get("reason") or "").strip()[:300]
+    with transaction.atomic():
+        target = Account.objects.select_for_update().filter(pk=pk).first()
+        if target is None:
+            return _error("Not found.", 404, "not_found")
+        if target.pk == request.account.pk:
+            return _error("You can't ban yourself.", 400, "self")
+        if target.is_admin:
+            return _error("Builder admins can't be banned here.", 400, "admin")
+        if data["banned"] == target.is_banned:
+            return JsonResponse({"account": _admin_account_json(target)})
+        target.is_banned = data["banned"]
+        target.banned_at = timezone.now() if target.is_banned else None
+        target.ban_reason = reason if target.is_banned else ""
+        target.save(update_fields=["is_banned", "banned_at", "ban_reason"])
+        AdminEvent.objects.create(
+            actor=request.account,
+            action="ban" if target.is_banned else "unban",
+            target=target,
+            detail={"reason": reason} if reason else {},
+        )
+    logger.info(
+        "builder admin %s %s account %s",
+        request.account.pk,
+        "banned" if target.is_banned else "unbanned",
+        target.pk,
+    )
+    return JsonResponse({"account": _admin_account_json(target)})
 
 
 # -- the page ----------------------------------------------------------------------------

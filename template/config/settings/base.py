@@ -7,6 +7,7 @@ Static flags are frozen into ``ENV_FLAGS`` and mirrored onto flat settings
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import dj_database_url
@@ -84,6 +85,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "apps.common.middleware.RequestIdMiddleware",
+    "apps.common.middleware.BuiltWithMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "apps.program.middleware.CsrfViewMiddleware",
@@ -95,6 +97,28 @@ MIDDLEWARE = [
     "apps.common.middleware.MaintenanceModeMiddleware",
     "apps.common.middleware.SiteDisabledMiddleware",
 ]
+
+
+# Written by the YSWS Builder when it generated this backend (see README).
+# Sent as X-Built-With and served at /.well-known/ysws-builder.json.
+def _builder_marker() -> dict | None:
+    import json as _json
+
+    try:
+        data = _json.loads((BASE_DIR / "ysws-builder.json").read_text())
+    except (OSError, ValueError):
+        return None
+    build = str(data.get("build", "")) if isinstance(data, dict) else ""
+    if not re.fullmatch(r"[0-9a-f]{1,32}", build):
+        return None
+    return {
+        "built_with": "YSWS Builder",
+        "builder": str(data.get("builder", ""))[:200],
+        "build": build,
+    }
+
+
+BUILT_WITH = _builder_marker()
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

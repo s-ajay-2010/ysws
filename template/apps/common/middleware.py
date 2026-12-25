@@ -14,6 +14,21 @@ _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 
 
+class BuiltWithMiddleware:
+    """Mark every response as made with the YSWS Builder, when it was."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        marker = settings.BUILT_WITH
+        self.header = f"YSWS Builder; build={marker['build']}" if marker else None
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if self.header:
+            response.setdefault("X-Built-With", self.header)
+        return response
+
+
 class RequestIdMiddleware:
     """Attach a request id to logs and to the response.
 
