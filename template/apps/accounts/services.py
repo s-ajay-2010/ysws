@@ -63,6 +63,10 @@ def sync_user_from_claims(claims: dict, *, request=None) -> tuple[User, bool]:
     """
     subject = str(claims["sub"])
     email = _claim_text(claims, "email").lower() or None
+    if claims.get("email_verified") is False:
+        # An address the identity provider says is unproven can't stand for
+        # this person: it would grant listed-reviewer access and NDA clearance.
+        email = None
     display_name = _claim_text(claims, "name", "preferred_username")[:150]
     slack_id = _claim_text(claims, "slack_id") or None
     verification_status = _claim_text(claims, "verification_status")[:32]

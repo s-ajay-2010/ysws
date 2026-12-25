@@ -21,12 +21,23 @@ class IsActiveUser(BasePermission):
         return bool(user and user.is_authenticated and user.can_access)
 
 
+def is_impersonating(request) -> bool:
+    session = getattr(request, "session", None)
+    return bool(session is not None and session.get("impersonator_id"))
+
+
 class IsReviewer(BasePermission):
-    """Reviewers and admins only."""
+    """Reviewers and admins only, and never from an impersonated session.
+
+    The review checks (own project, a different reviewer per stage) look at
+    request.user; an impersonating admin must not pass as someone else there.
+    """
 
     message = "Reviewer access is required."
 
     def has_permission(self, request: Request, view: APIView) -> bool:
+        if is_impersonating(request):
+            return False
         user = request.user
         return bool(user and user.is_authenticated and user.can_access and user.can_review)
 
@@ -54,6 +65,10 @@ class IsSelfOrAdmin(BasePermission):
         user = request.user
         if user is None or not user.is_authenticated:
             return False
-        if getattr(user, "is_admin_role", False):
+        if obj.pk == user.pk:
             return True
-        return obj.pk == user.pk
+        if getattr(user, "is_admin_role", False):
+            # Same tier rule as roles._require_tier, the panel and Django admin:
+            # only a superuser may change a superuser.
+            return not (obj.is_superuser and not user.is_superuser)
+        return False

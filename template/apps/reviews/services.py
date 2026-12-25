@@ -295,6 +295,8 @@ def apply_ari_event(payload: dict[str, Any], *, delivery_id: str) -> ApplyResult
         review.status = status
         review.last_event = event[:64]
         review.decided_at = timezone.now()
+        if status is ReviewStatus.REJECTED:
+            review.last_rejected_at = review.decided_at
         if status is ReviewStatus.APPROVED:
             seconds = _approved_minutes(payload) * 60
             if project.total_seconds is not None:

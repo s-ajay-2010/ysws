@@ -42,6 +42,7 @@ def ari(settings, monkeypatch):
 @pytest.fixture
 def github(respx_mock):
     def _configure(*, languages=None, paths=None):
+        respx_mock.get(GITHUB_BASE).mock(return_value=httpx.Response(200, json={"private": False}))
         respx_mock.get(f"{GITHUB_BASE}/languages").mock(
             return_value=httpx.Response(200, json=languages or {"Java": 1000})
         )

@@ -47,8 +47,8 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
   const dirty = useRef(false) // edits not yet on the server
   const timer = useRef<number | undefined>(undefined)
   // What the stable helpers below read; refreshed every render.
-  const env = useRef({ owner: '', defaults: null as Blueprint | null })
-  env.current = { owner: account ? ownerOf(account) : '', defaults }
+  const env = useRef({ owner: '', id: 0, defaults: null as Blueprint | null })
+  env.current = { owner: account ? ownerOf(account) : '', id: account?.id ?? 0, defaults }
 
   const sync = useMemo(() => {
     const meta = (): DraftMeta => {
@@ -87,11 +87,15 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
       return merged
     }
     const push = async (value: Blueprint, keepalive = false) => {
+      // The account this edit was made under. If the browser has since signed
+      // in as someone else, the server refuses (401) and the app reloads.
+      const id = env.current.id
+      if (!id) return
       setSynced('saving')
       let next = value
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         try {
-          const saved = await putDraft(next, meta().syncedIso, keepalive)
+          const saved = await putDraft(id, next, meta().syncedIso, keepalive)
           remember({ blueprint: next, updated_at: saved.updated_at })
           if (latest.current === next) dirty.current = false
           setSynced('saved')
@@ -118,27 +122,28 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
     return { meta, remember, show, adopt, merge, push, edit }
   }, [])
 
-  // Signed out: stop. Nothing more is sent, and the next sign-in loads afresh.
-  const signedIn = !!account
+  // Signed out, or signed in as someone else: drop everything this tab held
+  // (including unsent edits) so the next account starts from its own draft.
+  const who = account?.id ?? 0
+  const signedIn = who !== 0
   useEffect(() => {
-    if (signedIn) return
     window.clearTimeout(timer.current)
     ready.current = false
     dirty.current = false
     latest.current = null
     setBpState(null)
-  }, [signedIn])
+  }, [who])
 
   // Load: this browser's copy (if it's this account's) against the server's.
   useEffect(() => {
-    if (!signedIn || !defaults || ready.current) return
+    if (!who || !defaults || ready.current) return
     const owner = env.current.owner
     const stored = draftMeta()
     if (stored && stored.owner !== owner) forgetLocalDraft() // someone else's, from before
     const m = sync.meta()
     const local = stored?.owner === owner ? loadDraft(defaults) : null
     let cancelled = false
-    getDraft()
+    getDraft(who)
       .then((server) => {
         if (cancelled) return
         ready.current = true
@@ -162,7 +167,7 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
     return () => {
       cancelled = true
     }
-  }, [signedIn, defaults, sync])
+  }, [who, defaults, sync])
 
   // Back to this tab: take a newer copy from another device (merging if this
   // tab has edits of its own waiting). One request at a time.
@@ -172,7 +177,7 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
     const pull = () => {
       if (document.visibilityState !== 'visible' || !ready.current || pulling) return
       pulling = true
-      getDraft()
+      getDraft(env.current.id)
         .then((server) => {
           if (!server || server.updated_at === sync.meta().syncedIso) return
           if (dirty.current) void sync.push(sync.merge(server, latest.current!))
@@ -202,7 +207,7 @@ export function useDraft(account: Account | null, defaults: Blueprint | null) {
     (value: Blueprint) => {
       window.clearTimeout(timer.current)
       dirty.current = false
-      deleteDraft()
+      deleteDraft(env.current.id)
         .catch(() => undefined)
         .finally(() => {
           sync.remember(null, Date.now())

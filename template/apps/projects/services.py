@@ -58,6 +58,7 @@ def _from_github(project: Project) -> tuple[dict[str, int], list[str], str | Non
     try:
         ref = parse_repo_url(project.repo_url)
         client = GitHubClient()
+        client.require_public(ref)
         return client.get_languages(ref), client.get_tree(ref), None
     except GitHubError as exc:
         logger.warning("github check failed: project=%s code=%s", project.pk, exc.code)

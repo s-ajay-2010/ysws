@@ -24,11 +24,12 @@
 <label for="ht-search">Hackatime projects</label>
 <small>{{ form.hackatime_projects.help_text }}{% if since %} Only time logged since {{ since|date:"j M Y" }} counts.{% endif %}</small>
 {% if hackatime == "not_linked" %}<p class="nt">Connect your Hackatime account to pick projects. <a href="{% url 'hackatime:connect' %}">Connect Hackatime</a></p>
-{% elif hackatime == "unavailable" %}<p class="nt">Hackatime can't be reached right now, so only projects you already linked are listed. Try again in a minute.</p>{% endif %}
+{% elif hackatime == "unavailable" %}<p class="nt">Hackatime can't be reached right now, so only projects you already linked are listed. Try again in a minute.</p>
+{% elif hackatime == "rate_limited" %}<p class="nt">You've looked up your Hackatime projects a lot lately, so only projects you already linked are listed. Try again later.</p>{% endif %}
 {% if options %}<input type="search" id="ht-search" placeholder="Search your Hackatime projects" autocomplete="off">
 <ul class="ht-list" id="ht-list">{% for o in options %}<li data-name="{{ o.name|lower }}"><label class="{% if o.taken_by %}taken{% endif %}"><input type="checkbox" name="hackatime_projects" value="{{ o.name }}"{% if o.checked %} checked{% endif %}{% if o.taken_by %} disabled{% endif %}><span>{{ o.name }}</span><em>{% if o.taken_by %}linked to {{ o.taken_by }}{% else %}{{ o.hours|floatformat:1 }} h{% endif %}</em></label></li>{% endfor %}</ul>
 <p class="ht-none" id="ht-none" hidden>No projects match.</p>
-{% elif hackatime != "not_linked" %}<p class="nt">No Hackatime projects with time{% if since %} since {{ since|date:"j M Y" }}{% endif %} yet.</p>{% endif %}
+{% elif hackatime != "not_linked" and hackatime != "rate_limited" %}<p class="nt">No Hackatime projects with time{% if since %} since {{ since|date:"j M Y" }}{% endif %} yet.</p>{% endif %}
 {% for e in form.hackatime_projects.errors %}<p class="err">{{ e }}</p>{% endfor %}
 </div>
 <div class="nav-b"><a class="bk" href="{% url 'web:home' %}">Cancel</a><button class="go" type="submit">Continue to checks</button></div>

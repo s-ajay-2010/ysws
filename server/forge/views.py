@@ -142,6 +142,7 @@ def _account_json(account: Account | None) -> dict | None:
     if account is None:
         return None
     return {
+        "id": account.pk,
         "name": account.name,
         "email": account.email,
         "slack_id": account.slack_id,
@@ -214,12 +215,24 @@ def auth_callback(request):
     except hca.AuthError as exc:
         logger.warning("builder sign-in failed: %s", exc.code)
         return HttpResponseRedirect(f"{settings.BUILDER_APP_URL}?signin=failed")
+    # The NDA gate looks people up by email or Slack ID, so only identifiers
+    # that are proven and not already another account's are kept.
+    subject = str(claims["sub"])
+    email = hca.claim(claims, "email").lower()
+    if claims.get("email_verified") is False:
+        email = ""
+    slack_id = hca.claim(claims, "slack_id")
+    others = Account.objects.exclude(hca_sub=subject)
+    if email and others.filter(email=email).exists():
+        email = ""
+    if slack_id and others.filter(slack_id=slack_id).exists():
+        slack_id = ""
     account, _ = Account.objects.update_or_create(
-        hca_sub=str(claims["sub"]),
+        hca_sub=subject,
         defaults={
-            "email": hca.claim(claims, "email").lower(),
+            "email": email,
             "name": hca.claim(claims, "name", "preferred_username"),
-            "slack_id": hca.claim(claims, "slack_id"),
+            "slack_id": slack_id,
             "verification_status": hca.claim(claims, "verification_status")[:32],
             "picture": hca.claim(claims, "picture")[:500],
         },
@@ -345,6 +358,11 @@ def draft_view(request):
     device saved in between: the answer is 409 with the server's copy, which the
     browser merges with its own and sends again.
     """
+    # A tab names the account it edited under; if the browser has since signed
+    # in as someone else, refuse, so one account's draft never lands in another.
+    expected = request.GET.get("account")
+    if expected is not None and expected != str(request.account.pk):
+        return _error("Signed in as a different account; reload.", 401, "account_changed")
     if request.method == "GET":
         return JsonResponse(_draft_json(Draft.objects.filter(account=request.account).first()))
     if request.method == "DELETE":

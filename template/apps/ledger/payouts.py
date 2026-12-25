@@ -56,19 +56,23 @@ def clamp_quality(value) -> Decimal:
 
 
 def approved_streak(user, *, exclude_project=None) -> int:
-    """Approved ships in a row before this one; a rejection ends the run."""
+    """Approved ships since the participant's latest rejection.
+
+    The rejection time comes from Review.last_rejected_at, which re-shipping a
+    rejected project doesn't clear, so a resubmission can't hide a rejection.
+    """
+    from django.db.models import Max
+
     from apps.reviews.models import Review, ReviewStatus
 
-    decided = Review.objects.filter(project__user=user, decided_at__isnull=False)
+    reviews = Review.objects.filter(project__user=user)
     if exclude_project is not None:
-        decided = decided.exclude(project=exclude_project)
-    streak = 0
-    for status in decided.order_by("-decided_at").values_list("status", flat=True):
-        if status == ReviewStatus.APPROVED:
-            streak += 1
-        elif status == ReviewStatus.REJECTED:
-            break
-    return streak
+        reviews = reviews.exclude(project=exclude_project)
+    last_rejected = reviews.aggregate(at=Max("last_rejected_at"))["at"]
+    approved = reviews.filter(status=ReviewStatus.APPROVED, decided_at__isnull=False)
+    if last_rejected is not None:
+        approved = approved.filter(decided_at__gt=last_rejected)
+    return approved.count()
 
 
 def ship_payout(*, user, project, seconds: int, quality=None, at=None) -> Payout:

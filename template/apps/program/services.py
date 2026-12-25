@@ -430,13 +430,18 @@ def _one_line(text: str) -> str:
     return "".join(c if c.isprintable() else " " for c in str(text))
 
 
-def _env_quote(text: str) -> str:
-    """Quote a value so it stays on its own line, whatever it contains."""
-    if not any(c in text for c in " #'\"\\") and text.isprintable():
-        return text
-    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
-    escaped = escaped.replace("\n", "\\n").replace("\r", "\\r")
-    return '"' + _one_line(escaped) + '"'
+def _env_line(name: str, text: str) -> str:
+    """One ``NAME='value'`` line that sh, python-dotenv and compose read literally.
+
+    Single quotes stop every expansion ($VAR, $(...), backticks, ;) in all of
+    them, so a setup value can't run commands when the file is sourced. A value
+    that itself holds a single quote can't be written portably, so it is left
+    for the operator to fill in.
+    """
+    text = _one_line(text)
+    if "'" in text:
+        return f"# {name}=  (contains a single quote; set it by hand)"
+    return f"{name}='{text}'"
 
 
 def env_export() -> str:
@@ -469,17 +474,17 @@ def env_export() -> str:
                 text = "true" if value else "false"
             else:
                 text = str(value)
-            lines.append(f"{f.env}={_env_quote(text)}")
+            lines.append(_env_line(f.env, text))
     if snap.values.get("site_url"):
         lines += [
             "",
             "# Derived from the public URL",
-            f"HACKCLUB_REDIRECT_URI={live.HACKCLUB_REDIRECT_URI}",
-            f"HACKATIME_REDIRECT_URI={live.HACKATIME_REDIRECT_URI}",
+            _env_line("HACKCLUB_REDIRECT_URI", live.HACKCLUB_REDIRECT_URI or ""),
+            _env_line("HACKATIME_REDIRECT_URI", live.HACKATIME_REDIRECT_URI or ""),
         ]
     origins = snap.values.get("frontend_origins")
     if origins:
-        lines.append(f"CORS_ALLOWED_ORIGINS={','.join(origins)}")
+        lines.append(_env_line("CORS_ALLOWED_ORIGINS", ",".join(origins)))
     return "\n".join(lines) + "\n"
 
 
@@ -500,7 +505,7 @@ def check_setup_code(code: str) -> bool:
     if not code:
         return False
     env_code = getattr(settings, "SETUP_CODE", None)
-    if env_code and secrets.compare_digest(code, env_code.strip().lower()):
+    if env_code and secrets.compare_digest(code.encode(), env_code.strip().lower().encode()):
         return True
     row = ProgramConfig.objects.filter(pk=1).first()
     return bool(row and row.setup_code_hash and check_password(code, row.setup_code_hash))
