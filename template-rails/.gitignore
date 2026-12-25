@@ -1,0 +1,12 @@
+/.bundle
+/vendor/bundle
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+.env
+.env.*
+!.env.example
+/config/master.key
+/config/credentials.yml.enc
+.DS_Store
